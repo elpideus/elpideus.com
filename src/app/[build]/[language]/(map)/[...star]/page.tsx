@@ -17,9 +17,14 @@ import { languageOf, type PageParams } from "../../params";
  * There is one file for all of them because the addresses are words, and every language has
  * its own (`/projects`, `/it/progetti`). Which word belongs to which star is a table
  * (`lib/seo/routes.ts`), not a tree of folders.
+ *
+ * The front door has a file of its own beside this folder, which borrows what is here. It
+ * must not be an optional segment of this one: Vercel builds such a page well the first
+ * time, and on every later rebuild gets a "not found" for the address with nothing after
+ * the language.
  */
 interface StarParams extends PageParams {
-  /** What comes after the language. Nothing at all for the star of the front door. */
+  /** What comes after the language. Missing for the star of the front door. */
   readonly star?: string[];
 }
 
@@ -37,7 +42,7 @@ const partsOf = (path: string) => readPath(path).rest.split("/").filter(Boolean)
 export function generateStaticParams({ params: { language } }: { params: PageParams }) {
   const own = isLanguage(language) ? language : DEFAULT_LANGUAGE;
   const paths = [...STARS.map(({ id }) => starPath(id, own)), lostPath(own)];
-  return paths.map((path) => ({ star: partsOf(path) }));
+  return paths.map(partsOf).filter((parts) => parts.length > 0).map((star) => ({ star }));
 }
 
 interface Found {
