@@ -3,45 +3,54 @@ title: The star graph
 description: How stars, links and sections are described in data.
 ---
 
-Everything about the map lives in `src/lib/graph`.
+The map lives in `src/lib/graph`.
 
 ## Vocabulary
 
-`types.ts` defines the enums the rest of the codebase speaks in. Enums are used instead of loose
-booleans wherever a thing has more than two meaningful states.
+`types.ts` defines the enums the rest of the code speaks in.
 
 | Enum | Meaning |
 | --- | --- |
 | `StarId` | Stable identifier of every star. |
-| `StarDepth` | `Primary` (a section, part of the scroll journey) or `Satellite`. |
-| `StarClass` | `Anchor`, `Sequence`, `Beacon`, `Dormant`, `Satellite`. Drives the visuals. |
-| `LinkKind` | `Spine`, `Branch`, `Whisper`. Drives how strongly a link is drawn. |
-| `PanelKind` | Which panel component a star opens. |
+| `StarDepth` | `Primary` (a section, part of the journey) or `Satellite`. |
+| `StarClass` | `Anchor`, `Sequence`, `Beacon`, `Dormant`, `Satellite`. |
+| `LinkKind` | `Spine`, `Branch`, `Whisper`. |
+| `PanelKind` | Which section body a star shows. |
+
+It also defines `Vec3`, `StarNode` and `StarLink`.
+
+`StarClass` describes what a star stands for. It does not drive how it is drawn: that is
+`STAR_LOOKS` in `src/lib/three/starLooks.ts`, one record per real star.
 
 ## Nodes
 
-`nodes.ts` holds the data: position, radius, colour, tagline, class and panel for each star, plus
-the `JOURNEY` array which fixes scroll order.
+`nodes.ts` holds `STARS`: name, section, tagline, depth, class, panel, position, radius and colour.
+`JOURNEY` fixes the order of the nine section stars. The positions are hand authored, a long zigzag
+along negative Z, hundreds of radii apart, so that from one star the next is a point of light.
 
-Positions are hand authored rather than generated, so the constellation reads well from the
-default camera path. Primary stars drift along negative Z with lateral variation; satellites sit
-in a loose ring around their parent.
+A project satellite is written as Betelgeuse plus an offset. `src/lib/three/world.ts` reads that
+offset in the frame of a camera arriving at the parent, so the projects surround Betelgeuse
+whichever way the camera came in.
+
+The colour of a star is also the site's accent: it is written to `--star` while that star is in
+focus.
 
 ## Links
 
-Links are derived rather than written twice:
+Links are derived where possible:
 
-- One `Spine` link between consecutive journey stars.
-- One `Branch` link from each satellite to its parent.
-- A handful of `Whisper` links added by hand, drawn faintly, so the map reads as a web rather than
-  a chain.
+- one `Spine` between consecutive journey stars;
+- one `Branch` from Betelgeuse to each satellite;
+- six `Whisper` links added by hand.
 
-## Labels
+How bright each kind is depends on the view. See `src/lib/three/objects/Links.ts`.
 
-A star is displayed as `star - section`, for example `Betelgeuse - Projects`. The helper
-`starLabel()` exists so that format is defined in exactly one place.
+## Helpers
+
+`getStar`, `satellitesOf`, `journeyIndexOf`, `starSlug`, `starFromSlug` and `starByRef` are all in
+`nodes.ts`. `ref` is what ties a satellite to its project slug.
 
 ## Depth rules
 
-Scroll paging walks `JOURNEY` only. Focusing a satellite keeps the journey index of its parent, so
-scrolling away from a project satellite continues from the Projects star rather than restarting.
+Scroll and the arrow keys walk `JOURNEY` only. Focusing a satellite keeps the journey index of its
+parent, and stepping from a satellite returns to that index.

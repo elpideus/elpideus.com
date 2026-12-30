@@ -1,37 +1,69 @@
 @import "tailwindcss";
 
 /*
- * Design tokens.
+ * Design tokens. See `.agents/direction.md` for the reasoning.
  *
- * The site is dark only by intent, so there is a single palette. Names describe
- * the role rather than the colour, which keeps component code readable when the
- * palette is tuned.
+ * There is one ground, one ink and one accent, and the accent belongs to the
+ * star in focus rather than to the interface: `--star` is written on the root
+ * element whenever focus changes.
  */
 @theme {
-  --color-void: #03040a;
-  --color-abyss: #070a16;
-  --color-hull: #0d1322;
-  --color-frost: #e9f1ff;
-  --color-mist: #93a4c4;
-  --color-dim: #62718f;
-  --color-signal: #7fd7ff;
-  --color-signal-deep: #2f7fb8;
-  --color-ember: #ffb27a;
-  --color-beacon: #fff1d4;
-  --color-verdant: #8fe6d8;
-  --color-warning: #ff8f6a;
-  --color-halo: #b39cff;
+  --color-void: #040404;
+  --color-ink: #f3f1ed;
+  --color-muted: #aeaaa3;
+  --color-line: color-mix(in srgb, #f3f1ed 16%, transparent);
 
-  --font-display: var(--font-space-grotesk), "Segoe UI", system-ui, sans-serif;
-  --font-body: var(--font-inter), "Segoe UI", system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, "Cascadia Code", monospace;
+  --font-sans: var(--font-mona-sans), "Helvetica Neue", Arial, sans-serif;
 
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Arrivals: light reaching its level. */
+  --ease-expose: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Anything that crosses the screen: a camera on a crane. */
+  --ease-travel: cubic-bezier(0.7, 0, 0.18, 1);
 }
 
 :root {
+  /* Sirius, until a star has been focused. */
+  --star: #cfe0ff;
+
+  /* The outer margin, shared by the corners, the scenes and the sound control. */
+  --edge: 40px;
+  --edge-y: 40px;
   color-scheme: dark;
+  /* The site is the same for everyone, also where the system would repaint it in colours of its own. */
+  forced-color-adjust: none;
+}
+
+@media (max-width: 1199px) {
+  :root {
+    --edge: 24px;
+    --edge-y: 24px;
+  }
+}
+
+/* A short window gives its height to the scene. */
+@media (min-width: 900px) and (max-height: 820px) {
+  :root {
+    --edge-y: 24px;
+  }
+}
+
+/* More specific than the defaults in `sound.css`, whichever of the two loads last. */
+html:root {
+  --sound-inset-x: var(--edge);
+  --sound-inset-y: var(--edge-y);
+}
+
+/* On a large screen everything set in rem grows with it, the opening included. */
+@media (min-width: 1800px) and (min-height: 960px) {
+  html {
+    font-size: 112.5%;
+  }
+}
+
+@media (min-width: 2200px) and (min-height: 1200px) {
+  html {
+    font-size: 125%;
+  }
 }
 
 html,
@@ -43,260 +75,1861 @@ body {
   margin: 0;
   overflow: hidden;
   background-color: var(--color-void);
-  color: var(--color-frost);
-  font-family: var(--font-body);
-  font-synthesis-weight: none;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
-/* The custom cursor replaces the native one everywhere on the map. */
-body[data-custom-cursor="on"],
-body[data-custom-cursor="on"] * {
-  cursor: none !important;
+/*
+ * What the sky is under the pointer. The canvas cannot have a cursor of its own
+ * for something drawn inside it, so `lib/state/cursor.ts` names it here.
+ */
+html[data-cursor="target"] canvas {
+  cursor: pointer;
+}
+
+html[data-cursor="grabbing"],
+html[data-cursor="grabbing"] * {
+  cursor: grabbing;
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--color-signal) 32%, transparent);
-  color: var(--color-frost);
+  background: color-mix(in srgb, var(--star) 34%, transparent);
+  color: var(--color-ink);
 }
 
-:focus-visible {
-  outline: 1px solid var(--color-signal);
-  outline-offset: 3px;
+/* In a layer, so that whatever shows its focus in a way of its own can say so. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 4px;
+  }
+
+  /* Focus is placed on a title after a flight, for whoever is listening. It is not a control. */
+  [tabindex="-1"]:focus-visible {
+    outline: none;
+  }
 }
 
-/* Thin, dark scrollbars inside panels. */
 [data-native-scroll] {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--color-signal) 45%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--color-ink) 26%, transparent) transparent;
 }
 
-[data-native-scroll]::-webkit-scrollbar {
-  width: 6px;
+/* ---------------------------------------------------------------- type --- */
+
+@layer components {
+  .type-title {
+    font-size: clamp(3.25rem, 7.6vw, 8.5rem);
+    font-stretch: 125%;
+    font-weight: 300;
+    line-height: 0.92;
+    letter-spacing: -0.035em;
+    /* Letters this large have a visible gap before their first stem. */
+    margin-left: -0.055em;
+    text-wrap: balance;
+  }
+
+  .type-heading {
+    font-size: clamp(1.375rem, 1.1rem + 0.7vw, 2rem);
+    font-stretch: 112%;
+    font-weight: 400;
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  /* A statement: larger than reading size, lighter than a heading. */
+  .type-lead {
+    font-size: clamp(1.25rem, 1.02rem + 0.62vw, 1.75rem);
+    font-stretch: 105%;
+    font-weight: 350;
+    line-height: 1.36;
+    letter-spacing: -0.012em;
+    text-wrap: pretty;
+  }
+
+  .type-caption {
+    color: var(--color-muted);
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+
+  .type-prose {
+    max-width: 62ch;
+    color: var(--color-muted);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  .type-ui {
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25;
+  }
+
+  /*
+   * Figures that keep their places while they change. Mona Sans has tabular figures
+   * of its own, but they are drawn like a typewriter's, so the ordinary ones are
+   * given equal cells instead.
+   */
+  .digit {
+    display: inline-block;
+    width: 0.62em;
+    text-align: center;
+  }
+
+  /* The open cut of the letters, for anything set large. */
+  .wide {
+    font-stretch: 122%;
+  }
+
+  /* ------------------------------------------------------- controls --- */
+
+  /*
+   * A button answers by exposing: light fills it from the side the pointer came
+   * in on. `--from` is written by the component, 0% for the left and 100% for the
+   * right.
+   */
+  .button {
+    --from: 0%;
+    --fill: var(--color-ink);
+
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 1.25rem;
+    overflow: hidden;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 34%, transparent);
+    color: var(--color-ink);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 240ms linear;
+  }
+
+  .button::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: var(--fill);
+    content: "";
+    transform: scaleX(0);
+    transform-origin: var(--from) 50%;
+    transition: transform 620ms var(--ease-expose);
+  }
+
+  .button[data-tone="solid"] {
+    --fill: var(--color-void);
+
+    background: var(--color-ink);
+    box-shadow: none;
+    color: var(--color-void);
+  }
+
+  /* It answers the other way round: the light goes out of it, and leaves its outline. */
+  .button[data-tone="solid"]::before {
+    inset: 1px;
+    border-radius: 2px;
+  }
+
+  .button:active::before {
+    opacity: 0.86;
+  }
+
+  .button[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  @media (hover: hover) {
+    .button:hover:not([aria-disabled="true"]) {
+      color: var(--color-void);
+    }
+
+    .button[data-tone="solid"]:hover:not([aria-disabled="true"]) {
+      color: var(--color-ink);
+    }
+
+    .button:hover:not([aria-disabled="true"])::before {
+      transform: scaleX(1);
+    }
+  }
+
+  /* A link draws its underline. In a sentence it is underlined already, and brightens. */
+  .link {
+    position: relative;
+    display: inline-flex;
+    min-height: 24px;
+    align-items: center;
+    color: var(--color-ink);
+    cursor: pointer;
+  }
+
+  .link > span {
+    background: linear-gradient(currentColor 0 0) left 100% / 0 1px no-repeat;
+    padding-bottom: 2px;
+    /* Room for the line, kept out of the centring: words next to it share a baseline. */
+    margin-bottom: -2px;
+    transition: background-size 420ms var(--ease-expose);
+  }
+
+  .link[data-current="true"] > span,
+  .link[aria-pressed="true"] > span {
+    background-size: 100% 1px;
+  }
+
+  @media (hover: hover) {
+    .link:hover > span {
+      background-size: 100% 1px;
+    }
+
+    /* The one that is underlined already. */
+    .link[data-current="true"]:hover > span {
+      background-size: 100% 2px;
+    }
+  }
+
+  .link-inline {
+    /* More to aim at than the letters. It takes no room in the line. */
+    padding-block: 0.25rem;
+    color: var(--color-ink);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--color-ink) 44%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+    transition: text-decoration-color 260ms linear;
+  }
+
+  @media (hover: hover) {
+    .link-inline:hover {
+      text-decoration-color: currentColor;
+      text-decoration-thickness: 2px;
+    }
+  }
+
+  .field {
+    width: 100%;
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-ink) 42%, transparent);
+    border-radius: 0;
+    background: none;
+    padding: 0.5rem 0 0.625rem;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    transition: border-color 260ms linear;
+  }
+
+  .field:hover {
+    border-color: color-mix(in srgb, var(--color-ink) 70%, transparent);
+  }
+
+  .field:focus-visible {
+    border-color: var(--color-ink);
+    box-shadow: 0 1px 0 0 var(--color-ink);
+    outline: none;
+  }
+
+  .field[aria-invalid="true"] {
+    border-color: var(--color-ink);
+  }
+
+  /* Browsers paint their own ground behind what they fill in. */
+  .field:autofill {
+    -webkit-text-fill-color: var(--color-ink);
+    transition: background-color 99999s;
+  }
 }
 
-[data-native-scroll]::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--color-signal) 40%, transparent);
-  border-radius: 999px;
+/* --------------------------------------------------------------- frame --- */
+
+/*
+ * The frame: four corners and the scene track. It steps back when nobody has
+ * touched anything for a while, never so far that it cannot be read, and is gone
+ * for the ending.
+ */
+.chrome {
+  transition: opacity 1200ms var(--ease-expose);
+}
+
+[data-opening="open"] [data-idle="true"] .chrome {
+  opacity: 0.72;
+  transition: opacity 2400ms linear;
+}
+
+/* The names at the edges have to hold against a star right behind them. */
+.frame-shade {
+  position: fixed;
+  inset: 0;
+  background:
+    linear-gradient(
+      to top,
+      rgb(4 4 4 / 0.8),
+      rgb(4 4 4 / 0.76) calc(var(--edge-y) + 1.25rem),
+      rgb(4 4 4 / 0.4) calc(var(--edge-y) + 3.5rem),
+      rgb(4 4 4 / 0.12) calc(var(--edge-y) + 5.5rem),
+      transparent calc(var(--edge-y) + 7.5rem)
+    ),
+    linear-gradient(
+      to bottom,
+      rgb(4 4 4 / 0.66),
+      rgb(4 4 4 / 0.58) calc(var(--edge-y) + 1rem),
+      rgb(4 4 4 / 0.2) calc(var(--edge-y) + 3.5rem),
+      transparent calc(var(--edge-y) + 6rem)
+    );
+  pointer-events: none;
+}
+
+.interface {
+  transition:
+    opacity 700ms linear,
+    visibility 0s;
+}
+
+.interface[data-dark="true"] {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 900ms linear,
+    visibility 0s linear 900ms;
+}
+
+.letterbox {
+  position: fixed;
+  right: 0;
+  left: 0;
+  /* Down to 2.39 by 1, the shape of a cinema screen. */
+  height: max(0px, calc((100dvh - 100vw / 2.39) / 2));
+  background: var(--color-void);
+  visibility: hidden;
+  will-change: transform;
+}
+
+.letterbox[data-edge="top"] {
+  top: 0;
+  transform: translate3d(0, -100%, 0);
+}
+
+.letterbox[data-edge="bottom"] {
+  bottom: 0;
+  transform: translate3d(0, 100%, 0);
 }
 
 /*
- * Panel surface tokens.
- *
- * Every piece of chrome reads these, so retuning the windows happens here
- * rather than in each component. The look is deliberately quiet: near black
- * glass with a violet rim, so the sky stays the loudest thing on the screen.
+ * Makes the right half quiet enough to read on. Starts outside the star, so its
+ * edge keeps its light, and is deepest where the words are.
  */
-:root {
-  --radius-panel: 10px;
-  --panel-surface: linear-gradient(
-    160deg,
-    color-mix(in srgb, #14101f 78%, transparent),
-    color-mix(in srgb, #05040a 88%, transparent)
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(
+    to right,
+    transparent 41%,
+    rgb(4 4 4 / 0.1) 44%,
+    rgb(4 4 4 / 0.38) 48%,
+    rgb(4 4 4 / 0.66) 52%,
+    rgb(4 4 4 / 0.8) 58%,
+    rgb(4 4 4 / 0.84) 100%
   );
-  --panel-texture: none;
-  --panel-blur: blur(18px) saturate(115%);
-  --panel-border: color-mix(in srgb, var(--color-halo) 22%, transparent);
-  --panel-shadow:
-    0 0 0 1px rgb(0 0 0 / 0.6),
-    0 26px 64px -32px rgb(0 0 0 / 0.9),
-    inset 0 1px 0 color-mix(in srgb, #d9ccff 10%, transparent);
-  --panel-tick: color-mix(in srgb, var(--color-halo) 55%, transparent);
-  --panel-tick-size: 10px;
-  --panel-rule: color-mix(in srgb, var(--color-halo) 16%, transparent);
-
-  /*
-   * Device tilt, published by the handheld tilt engine. Two forms of the same
-   * pair: degrees for rotations, and the raw fraction for anything that has to
-   * be multiplied by a length inside `calc`. Both sit at rest here so the
-   * desktop build, which never runs the engine, still resolves them.
-   */
-  --tilt-x: 0deg;
-  --tilt-y: 0deg;
-  --tilt-nx: 0;
-  --tilt-ny: 0;
+  transition: opacity 900ms linear;
 }
 
-@layer utilities {
-  /* Frosted instrument panel: the base surface for every piece of chrome. */
-  .u-glass {
-    background-image: var(--panel-texture), var(--panel-surface);
-    backdrop-filter: var(--panel-blur);
-    border: 1px solid var(--panel-border);
-    box-shadow: var(--panel-shadow);
+/* Gone before the next scene is put in place, whose words may stand somewhere else. */
+.scrim[data-lit="false"] {
+  opacity: 0;
+  transition-duration: 260ms;
+}
+
+/* --------------------------------------------------------------- scenes --- */
+
+@keyframes expose {
+  from {
+    opacity: 0;
+    filter: brightness(0.25);
+  }
+  60% {
+    filter: brightness(1);
+  }
+  /* The filter is left to whatever the element has of its own, so nothing steps at the end. */
+  to {
+    opacity: 1;
+  }
+}
+
+.scene {
+  /* From the title alone to the first line under it. */
+  --beat: 640ms;
+
+  position: absolute;
+  inset: 0 0 0 50vw;
+}
+
+/*
+ * In place and laid out, waiting for the camera. Dark as well as hidden: a scene the
+ * visitor flies past leaves without having been shown, and would flash on its way out.
+ */
+.scene[data-state="waiting"] {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.scene[data-state="leaving"] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms linear;
+}
+
+.scene[data-state="shown"] :is(.scene-title, .scene-caption, .exposes > *) {
+  animation: expose 900ms var(--ease-expose) backwards;
+}
+
+.scene .scene-caption {
+  animation-delay: 380ms !important;
+}
+
+.scene .exposes > * {
+  animation-delay: calc(var(--beat) + var(--line, 9) * 60ms) !important;
+}
+
+.exposes > :nth-child(1) {
+  --line: 0;
+}
+
+.exposes > :nth-child(2) {
+  --line: 1;
+}
+
+.exposes > :nth-child(3) {
+  --line: 2;
+}
+
+.exposes > :nth-child(4) {
+  --line: 3;
+}
+
+.exposes > :nth-child(5) {
+  --line: 4;
+}
+
+.exposes > :nth-child(6) {
+  --line: 5;
+}
+
+.exposes > :nth-child(7) {
+  --line: 6;
+}
+
+.exposes > :nth-child(8) {
+  --line: 7;
+}
+
+/* Behind the eclipse nothing has been exposed yet, and the clock has not started. */
+[data-opening]:not([data-opening="open"]) .scene * {
+  animation-play-state: paused !important;
+}
+
+/*
+ * The name on the first scene takes over from the opening, which has been holding
+ * it in the same place. It must be there whole in the frame the opening leaves.
+ */
+.scene[data-inherits="true"] [data-name-successor] {
+  animation: none !important;
+}
+
+/* The opening never said where he lives, so that part arrives like everything else. */
+.scene[data-inherits="true"] .origin-place {
+  animation: expose 900ms var(--ease-expose) 120ms backwards !important;
+}
+
+[data-opening]:not([data-opening="open"]) [data-name-successor] {
+  opacity: 0;
+}
+
+.scene-layer {
+  transition: opacity 260ms linear;
+}
+
+.scene-layer[data-covered="true"] {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 260ms linear,
+    visibility 0s linear 260ms;
+}
+
+/* Back from the map: the words wait until the star has nearly filled its place. */
+.scene-layer[data-covered="false"] {
+  transition: opacity 900ms var(--ease-expose) 1500ms;
+}
+
+.scene-lean {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+/* How much sooner the words go dark, where something else stands under them. */
+@property --sooner {
+  inherits: false;
+  initial-value: 0px;
+  syntax: "<length>";
+}
+
+.scene:has(.read-on[data-lit="true"]) .scene-scroll {
+  --sooner: 16px;
+}
+
+.scene-scroll {
+  /* Letters hang over the edge of their column. This is the room they do it in. */
+  --overhang: 1.5rem;
+
+  position: absolute;
+  inset: 0 0 0 calc(var(--overhang) * -1);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(var(--edge-y) + 5.5rem) var(--edge) calc(var(--edge-y) + 7rem) var(--overhang);
+  /* Words go dark before they reach the corners, rather than under them. */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent calc(var(--edge-y) + 2.25rem),
+    #000 calc(var(--edge-y) + 5rem),
+    #000 calc(100% - var(--edge-y) - 6.875rem - var(--sooner)),
+    transparent calc(100% - var(--edge-y) - 4.625rem - var(--sooner))
+  );
+  pointer-events: none;
+  transition: --sooner 620ms var(--ease-expose);
+}
+
+.scene[data-state="shown"] .scene-scroll {
+  pointer-events: auto;
+}
+
+/*
+ * Until the pointer has really moved it is on nothing, whatever has come up under it
+ * (`lib/state/pointer.ts`). The scroller stays: it is what the wheel turns.
+ */
+:root[data-pointer="still"] :is(.scene, .map-view) :not(.scene-scroll) {
+  pointer-events: none !important;
+}
+
+/* Where the words go dark, for as long as nobody has read on: `ReadOn.tsx`. */
+.read-on {
+  position: absolute;
+  bottom: calc(var(--edge-y) + 2.5rem);
+  left: 0;
+  gap: 0.75rem;
+  height: 2rem;
+  opacity: 0;
+  pointer-events: auto;
+  transition:
+    opacity 260ms linear,
+    visibility 0s linear 260ms;
+  visibility: hidden;
+}
+
+/* After the last of the scene has been exposed, so that it is noticed and not in the way. */
+.scene[data-state="shown"] .read-on[data-lit="true"] {
+  opacity: 1;
+  transition: opacity 900ms var(--ease-expose) 1900ms;
+  visibility: visible;
+}
+
+[data-opening]:not([data-opening="open"]) .read-on {
+  transition: none !important;
+  opacity: 0 !important;
+}
+
+/* A short line, and a light that keeps going down it. */
+.read-on > i {
+  position: relative;
+  width: 1px;
+  height: 1.375rem;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--color-ink) 30%, transparent);
+}
+
+.read-on > i::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent, var(--star) 70%, var(--color-ink));
+  animation: read-on 2.6s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+  content: "";
+  transform: translateY(-100%);
+}
+
+@keyframes read-on {
+  70%,
+  to {
+    transform: translateY(100%);
+  }
+}
+
+/* Up to the edge the corners stand on, on all but the largest screens. Prose stops sooner by itself. */
+.scene-scroll > * {
+  max-width: 52rem;
+}
+
+.scene-caption {
+  margin-top: 1.5rem;
+}
+
+.scene-body {
+  margin-top: 3.25rem;
+}
+
+@media (min-width: 900px) and (min-height: 821px) {
+  .scene-scroll {
+    padding-top: max(calc(var(--edge-y) + 5.5rem), 15vh);
+  }
+}
+
+@media (max-height: 820px) {
+  .scene-caption {
+    margin-top: 1rem;
   }
 
-  /* Corner ticks that give panels an instrument, heads up display feel. */
-  .u-ticks {
-    position: relative;
+  .scene-body {
+    margin-top: 2.25rem;
+  }
+}
+
+/*
+ * Not every shot has its star on the left (`lib/three/shots.ts`), and the words go where
+ * the star is not. A small window has the star behind the words, wherever it stands.
+ */
+@media (min-width: 900px) and (min-height: 521px) {
+  /* Mirrored, down to the scrollbar: it belongs at the edge of the screen. */
+  .scene[data-words="left"] {
+    inset: 0 50vw 0 0;
   }
 
-  .u-ticks::before,
-  .u-ticks::after {
-    content: "";
-    position: absolute;
-    width: var(--panel-tick-size);
-    height: var(--panel-tick-size);
-    border: 1px solid var(--panel-tick);
-    pointer-events: none;
+  .scene[data-words="left"] .scene-scroll {
+    left: 0;
+    direction: rtl;
+    padding-right: 0;
+    padding-left: var(--edge);
   }
 
-  .u-ticks::before {
-    top: -1px;
-    left: -1px;
-    border-right: 0;
-    border-bottom: 0;
+  .scene[data-words="left"] .scene-scroll > * {
+    direction: ltr;
+    margin-right: auto;
   }
 
-  .u-ticks::after {
-    right: -1px;
-    bottom: -1px;
-    border-left: 0;
-    border-top: 0;
+  .scene[data-words="left"] .read-on,
+  .scene[data-words="across"] .read-on {
+    left: var(--edge);
   }
 
-  /* Uppercase micro label used for section eyebrows and metadata. */
-  .u-eyebrow {
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    letter-spacing: 0.24em;
-    text-transform: uppercase;
-    color: var(--color-dim);
-  }
-
-  .u-hairline {
+  .scrim[data-words="left"] {
     background: linear-gradient(
-      90deg,
-      transparent,
-      color-mix(in srgb, var(--color-signal) 40%, transparent),
-      transparent
+      to left,
+      transparent 41%,
+      rgb(4 4 4 / 0.1) 44%,
+      rgb(4 4 4 / 0.38) 48%,
+      rgb(4 4 4 / 0.66) 52%,
+      rgb(4 4 4 / 0.8) 58%,
+      rgb(4 4 4 / 0.84) 100%
     );
   }
 
-  /* Scanline sheen used by holographic media frames. */
-  .u-scanlines {
-    background-image: repeating-linear-gradient(
-      to bottom,
-      color-mix(in srgb, var(--color-signal) 9%, transparent) 0px,
-      color-mix(in srgb, var(--color-signal) 9%, transparent) 1px,
-      transparent 1px,
-      transparent 3px
-    );
+  /* Over a horizon: the title and its line share one row, and what follows has all of the width. */
+  .scene[data-words="across"] {
+    inset: 0;
+  }
+
+  .scene[data-words="across"] .scene-scroll {
+    left: 0;
+    display: grid;
+    align-content: start;
+    align-items: last baseline;
+    column-gap: 2rem;
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-top: calc(var(--edge-y) + 5.5rem);
+    /* All of it can be brought up clear of the star, whose edge is lower where the long lists are. */
+    padding-bottom: calc(100dvh - var(--limb-y) - var(--limb-r) * 0.03 + 1.25rem);
+    padding-left: var(--edge);
+    /* Names set behind the star, the way everything else in the sky does. */
+    mask-image:
+      radial-gradient(
+        circle at var(--limb-x) calc(var(--limb-y) + var(--limb-r)),
+        transparent calc(var(--limb-r) + 0.5rem),
+        #000 calc(var(--limb-r) + 2.25rem)
+      ),
+      linear-gradient(to bottom, transparent calc(var(--edge-y) + 2.25rem), #000 calc(var(--edge-y) + 5rem));
+    mask-composite: intersect;
+  }
+
+  .scene[data-words="across"] .scene-scroll > * {
+    max-width: none;
+  }
+
+  /* It is as large as the window, and what shows between the words is still sky to turn. */
+  .scene[data-words="across"][data-state="shown"] .scene-scroll {
+    pointer-events: none;
+  }
+
+  .scene[data-words="across"][data-state="shown"] .scene-scroll > * {
+    pointer-events: auto;
+  }
+
+  .scene[data-words="across"] .scene-caption {
+    margin-top: 0;
+    text-align: right;
+  }
+
+  .scene[data-words="across"] .scene-body {
+    margin-top: clamp(1.5rem, 5.2dvh, 3.25rem);
+    grid-column: 1 / -1;
+  }
+
+  @media (max-height: 820px) {
+    .scene[data-words="across"] .scene-scroll {
+      padding-top: calc(var(--edge-y) + 4.25rem);
+    }
+  }
+
+  .scrim[data-words="across"] {
+    background:
+      /* What dims the star behind the track is black, and black over yellow is olive. */
+      linear-gradient(
+        to top,
+        rgb(44 7 2 / 0.86),
+        rgb(44 7 2 / 0.74) calc(var(--edge-y) + 2rem),
+        rgb(44 7 2 / 0.3) calc(var(--edge-y) + 5rem),
+        transparent calc(var(--edge-y) + 8.5rem)
+      ),
+      linear-gradient(to bottom, rgb(4 4 4 / 0.5), rgb(4 4 4 / 0.36) 46%, transparent 66%);
+  }
+}
+
+/*
+ * A link straight to one of these two: the eclipse waits where its star stands, and the
+ * name where the words will. The numbers are those of `lib/three/shots.ts`. They only have
+ * to be near, because the eclipse goes to the real star as soon as there is one.
+ */
+@media (min-width: 900px) and (min-height: 521px) {
+  :root:has(.opening[data-build="desktop"]:is([data-star="antares"], [data-star="aldebaran"])) {
+    --opening-text-x: var(--edge);
+  }
+
+  :root:has(.opening[data-build="desktop"][data-star="antares"]) {
+    --opening-text-y: calc(var(--edge-y) + 4.25rem);
+  }
+
+  .opening[data-build="desktop"][data-star="aldebaran"] {
+    --home-x: 74vw;
+    --home-y: 50dvh;
+    --home-r: calc(0.31 * min(100dvh, 60vw));
+  }
+
+  .opening[data-build="desktop"][data-star="antares"] {
+    --home-x: 47vw;
+    --home-y: calc(68dvh + var(--home-r));
+    --home-r: calc(1.15 * min(100dvh, 60vw));
+  }
+
+  /* Turned back, so that the light sets out from the part of the rim that is in the frame, and ends there. */
+  .opening[data-build="desktop"][data-star="antares"] :is(.opening-head, .opening-shades) {
+    rotate: -48deg;
   }
 
   /*
-   * Specular sheen for the handheld panels: a soft highlight that slides across
-   * the glass as the phone is tilted. It lives on its own element rather than a
-   * pseudo element, because the panels already spend both of theirs on ticks.
+   * The corona was photographed around a disc that fits in the frame. Around this one it would
+   * fill the sky behind the name, so what is left of it is the light that clings to the rim.
    */
-  .u-sheen {
+  .opening[data-build="desktop"][data-star="antares"] :is(.opening-middle, .opening-outer, .opening-limb) {
+    display: none;
+  }
+
+  .opening[data-build="desktop"][data-star="antares"] .opening-inner {
+    mask-image: radial-gradient(closest-side, #000 58.5%, rgb(0 0 0 / 0.42) 61%, rgb(0 0 0 / 0.14) 66%, transparent 76%);
+  }
+}
+
+/* The shortest scene is a card: a few lines, level with the star they are about. */
+.scene[data-scene="proxima"] .scene-scroll {
+  display: grid;
+  align-content: safe center;
+  padding-top: calc(var(--edge-y) + 5.5rem);
+}
+
+/* ------------------------------------------------------------- the kit --- */
+
+/*
+ * Six credits side by side, as wide as what they hold and with the same air between them,
+ * and every list starting on one line whatever is said above it.
+ */
+.kit {
+  display: grid;
+  justify-content: space-between;
+  gap: 0 1.25rem;
+  grid-template-columns: repeat(6, auto);
+}
+
+.kit > div {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+}
+
+.kit > div[data-tall="true"] ul {
+  display: grid;
+  justify-content: start;
+  column-gap: 2.25rem;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(6, auto);
+}
+
+.kit dt {
+  padding-bottom: 0.875rem;
+}
+
+.kit-group,
+.kit-note {
+  display: block;
+}
+
+.kit-group {
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.kit-note {
+  min-width: 8.5rem;
+  max-width: 11.5rem;
+  margin-top: 0.125rem;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  line-height: 1.36;
+  text-wrap: balance;
+}
+
+.kit li {
+  color: #d5d1ca;
+  font-size: clamp(1.0625rem, 1.4vw, 1.75rem);
+  font-stretch: 108%;
+  letter-spacing: -0.012em;
+  line-height: 1.42;
+  white-space: nowrap;
+  transition: color 500ms var(--ease-expose);
+}
+
+.kit li:has(a) {
+  color: var(--color-ink);
+}
+
+/* One of them is being pointed at: what does not belong to it steps back, and can still be read. */
+.kit[data-singled="true"] li:is([data-lit="false"], :has([data-lit="false"])) {
+  color: #8b867f;
+}
+
+.kit a {
+  display: block;
+  width: fit-content;
+}
+
+.kit a > span {
+  background: linear-gradient(currentColor 0 0) left 100% / 0 1px no-repeat;
+  transition: background-size 420ms var(--ease-expose);
+}
+
+/* The line is drawn under what is pointed at, and under the project a click would fly to. */
+.kit a:is(:hover, :focus-visible, [data-next="true"]) > span {
+  background-size: 100% 1px;
+}
+
+.kit sup {
+  margin-left: 0.22em;
+  color: var(--star);
+  font-size: 0.6em;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 0;
+  transition: opacity 500ms var(--ease-expose);
+}
+
+.kit[data-singled="true"] [data-lit="false"] sup {
+  opacity: 0.5;
+}
+
+/* The longest name keeps to one line where there is the width for it. */
+@media (min-width: 1200px) {
+  .kit-group {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 1199px) {
+  .kit {
+    column-gap: 0.75rem;
+  }
+
+  .kit > div[data-tall="true"] ul {
+    column-gap: 1.5rem;
+  }
+}
+
+@media (max-width: 1000px) {
+  .kit {
+    column-gap: 1.5rem;
+    grid-template-columns: repeat(3, auto);
+  }
+
+  .kit > div {
+    padding-bottom: 2.5rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .kit {
+    justify-content: start;
+    column-gap: 3rem;
+    grid-template-columns: repeat(2, auto);
+  }
+}
+
+/* On a phone: the part on the left, and who played it on the right. */
+.kit-roll > li,
+.kit-plain {
+  display: grid;
+  align-items: baseline;
+  column-gap: 1rem;
+  grid-template-columns: minmax(8.75rem, 2fr) 3fr;
+}
+
+.kit-plain {
+  row-gap: 0.5rem;
+}
+
+.kit-roll ul {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.125rem;
+}
+
+.kit-roll a {
+  display: block;
+  padding-block: 0.375rem;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+/* ---------------------------------------------------------- the poster --- */
+
+/* The first scene hangs from the name, and the name from where the opening held it. */
+.scene[data-scene="sirius"] .scene-scroll {
+  padding-top: var(--opening-text-y);
+  padding-bottom: calc(var(--edge-y) + 2.875rem);
+}
+
+/* Everything on it fits, in every language, so there is nothing for the light to fade towards. */
+@media (min-width: 1100px) and (min-height: 700px) {
+  .scene[data-scene="sirius"] .scene-scroll {
+    mask-image: none;
+  }
+}
+
+.origin-name {
+  text-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.origin-role {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.75rem;
+  margin-top: 1.25rem;
+  color: var(--color-muted);
+  font-size: 1.0625rem;
+  line-height: 1.625rem;
+}
+
+.origin-body {
+  display: grid;
+  gap: 1.25rem 2rem;
+}
+
+.origin-pitch {
+  font-size: clamp(0.9375rem, 3.1cqi, 1.0625rem);
+  line-height: 1.625rem;
+}
+
+.origin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.origin-light {
+  color: var(--color-muted);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.origin-project {
+  display: flex;
+  min-height: 24px;
+  flex-direction: column;
+  padding: 0.375rem 0;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+}
+
+.origin-project > * {
+  align-self: flex-start;
+}
+
+.origin-project > span {
+  font-weight: 500;
+}
+
+.origin-project > small {
+  color: var(--color-muted);
+  font-size: inherit;
+}
+
+@container (min-width: 28rem) {
+  .origin-project {
+    display: grid;
+    align-items: center;
+    padding: 0;
+    grid-template-columns: 8.75em minmax(0, 1fr);
+  }
+
+  .origin-project > * {
+    align-self: auto;
+  }
+
+  .origin-project > span {
+    justify-self: start;
+  }
+
+  .origin-body {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .origin-pitch,
+  .origin-body > ul {
+    grid-column: 1 / -1;
+  }
+
+  .origin-light {
+    text-wrap: balance;
+  }
+}
+
+/* Wide enough, and what there is to do stands beside what there is to see. */
+@container (min-width: 36rem) {
+  .origin-body {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .origin-body > ul {
+    grid-column: auto;
+  }
+
+  .origin-light {
+    grid-column: 1 / -1;
+  }
+
+  .origin-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* A short window has just enough height for all of it, and no more. */
+.scene .origin-body {
+  row-gap: 0.75rem;
+  margin-top: 0.125rem;
+}
+
+.scene .origin-actions {
+  gap: 0.5rem;
+}
+
+/* The same sentence is a few letters longer in these two, and stays on one line. */
+:is(:lang(it), :lang(ro)) .scene .origin-pitch {
+  font-size: clamp(0.9375rem, 2.55cqi, 1.0625rem);
+}
+
+@media (min-height: 861px) {
+  .scene .origin-body {
+    row-gap: 1.75rem;
+    margin-top: 0.75rem;
+  }
+
+  .scene .origin-actions {
+    gap: 0.75rem;
+  }
+
+  .scene .origin-project {
+    min-height: 1.75rem;
+    font-size: 1rem;
+  }
+}
+
+/* --------------------------------------------------------- the corners --- */
+
+.skip {
+  position: fixed;
+  z-index: 70;
+  top: 12px;
+  left: 50%;
+  background: var(--color-void);
+  transform: translate(-50%, -80px);
+}
+
+.skip:focus-visible {
+  transform: translate(-50%, 0);
+}
+
+.corners {
+  position: fixed;
+  top: calc(var(--edge-y) - 9px);
+  right: var(--edge);
+  left: var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.corners-contact {
+  min-height: 40px;
+}
+
+.year-readout {
+  position: fixed;
+  bottom: calc(var(--edge-y) - 9px);
+  left: var(--edge);
+  height: 44px;
+  line-height: 44px;
+  white-space: nowrap;
+}
+
+.scene-track {
+  position: fixed;
+  right: calc(var(--edge) + 220px + 1.5rem);
+  bottom: calc(var(--edge-y) - 9px);
+  /* Clear of the longest thing the year can say, "Light from 2,000 years ago". */
+  left: calc(var(--edge) + 13.5rem);
+  display: flex;
+  height: 44px;
+  align-items: center;
+  gap: 1.5rem;
+  pointer-events: auto;
+}
+
+.scene-track-list {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.scene-track-step {
+  flex: 1 1 auto;
+}
+
+.scene-track-link {
+  position: relative;
+  display: flex;
+  height: 44px;
+  align-items: center;
+  color: #c4c0b9;
+  cursor: pointer;
+  transition: color 260ms linear;
+}
+
+.scene-track-link:hover,
+.scene-track-step[data-current="true"] .scene-track-link {
+  color: var(--color-ink);
+}
+
+.scene-track-line {
+  position: absolute;
+  top: 5px;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--color-ink) 26%, transparent);
+  transition: transform 420ms var(--ease-expose);
+}
+
+.scene-track-line > span {
+  position: absolute;
+  inset: -0.5px 0;
+  background: var(--star);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: background-color 900ms linear;
+}
+
+.scene-track-link:hover .scene-track-line {
+  transform: scaleY(3);
+}
+
+/* Without the room for nine names, only the scene in view is named. */
+@media (max-width: 1279px) {
+  .scene-track-step {
+    flex: 1 1 1.5rem;
+  }
+
+  .scene-track-step[data-current="true"] {
+    flex-grow: 0;
+    flex-basis: auto;
+  }
+
+  .scene-track-step:not([data-current="true"]) .scene-track-name {
     position: absolute;
-    inset: 0;
-    border-radius: inherit;
+    bottom: 100%;
+    left: 50%;
+    padding: 0.25rem 0.5rem;
+    background: var(--color-void);
+    color: var(--color-ink);
+    opacity: 0;
+    transform: translateX(-50%);
+    transition: opacity 200ms linear;
     pointer-events: none;
-    background: radial-gradient(
-      130% 60% at calc(50% + var(--tilt-ny) * 45%) calc(16% + var(--tilt-nx) * 30%),
-      color-mix(in srgb, var(--color-halo) 14%, transparent),
-      transparent 62%
+  }
+
+  .scene-track-step:not([data-current="true"]) .scene-track-link:is(:hover, :focus-visible) .scene-track-name {
+    opacity: 1;
+  }
+}
+
+/* ------------------------------------------------- names in the sky --- */
+
+.sky-names {
+  opacity: 0;
+  transition: opacity 420ms linear;
+}
+
+.sky-names[data-lit="true"] {
+  opacity: 1;
+  transition: opacity 260ms linear;
+}
+
+.sky-ring,
+.sky-name {
+  position: fixed;
+  top: 0;
+  left: 0;
+}
+
+.sky-ring {
+  border: 1px solid color-mix(in srgb, var(--color-ink) 78%, transparent);
+  border-radius: 50%;
+}
+
+/*
+ * Dark under the letters, as deep under the last one as under the middle one, and with no
+ * edge to it: a wide pool that fades out past the padding, and a shadow that keeps to the
+ * letters. Every one of them is placed with a transform, which keeps the pool behind its
+ * own words.
+ */
+.sky-name,
+.map-label,
+.map-line,
+.hand-map-name {
+  --fade: transparent, rgb(0 0 0 / 0.1) 0.5rem, rgb(0 0 0 / 0.36) 1.1rem, rgb(0 0 0 / 0.72) 1.8rem, #000 2.75rem;
+  --fade-back: #000 calc(100% - 2.75rem), rgb(0 0 0 / 0.72) calc(100% - 1.8rem),
+    rgb(0 0 0 / 0.36) calc(100% - 1.1rem), rgb(0 0 0 / 0.1) calc(100% - 0.5rem), transparent;
+
+  text-shadow:
+    0 0 0.25em rgb(4 4 4 / 0.8),
+    0 0 0.8em rgb(4 4 4 / 0.7);
+
+  &::before {
+    position: absolute;
+    z-index: -1;
+    inset: -1.25rem -0.75rem;
+    background: rgb(4 4 4 / 0.62);
+    content: "";
+    mask-image:
+      linear-gradient(to right, var(--fade), var(--fade-back)),
+      linear-gradient(var(--fade), var(--fade-back));
+    mask-composite: intersect;
+    pointer-events: none;
+  }
+}
+
+/* Lighter than muted text is elsewhere: these can lie on the Milky Way. */
+.sky-name small,
+.map-distance,
+.map-line,
+.hand-map-name > small {
+  color: #c9c5be;
+}
+
+.sky-name {
+  max-width: 23rem;
+  padding: 0.75rem 1.75rem;
+  margin: -0.75rem 0;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.map-view {
+  position: fixed;
+  inset: 0;
+}
+
+.map-point {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+.map-label {
+  position: absolute;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.75rem 1.75rem;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+/* The padding is only there for the dark. The outline belongs to the words. */
+.map-label:focus-visible {
+  outline-offset: -0.5rem;
+}
+
+/* It is for the keys: a pointer has the ring around the star, and needs no box jumping after it. */
+:root:not([data-pointer="still"]) .map-label:focus-visible {
+  outline-color: transparent;
+}
+
+.map-point[data-side="above"] .map-label {
+  bottom: calc(var(--away, 1rem) - 0.75rem);
+  transform: translateX(calc(-50% + var(--aside, 0px)));
+}
+
+.map-point[data-side="below"] .map-label {
+  top: calc(var(--away, 1rem) - 0.75rem);
+  transform: translateX(calc(-50% + var(--aside, 0px)));
+}
+
+.map-point[data-side="left"] .map-label {
+  right: calc(var(--away, 1rem) - 1.5rem);
+  align-items: flex-end;
+  text-align: right;
+  transform: translateY(-50%);
+}
+
+.map-line {
+  position: fixed;
+  bottom: calc(var(--edge-y) + 3.5rem);
+  left: calc(var(--edge) - 1.5rem);
+  padding: 1rem 1.5rem;
+}
+
+/* Across from it, over the sound control. The two rows are not equally tall, but share a middle. */
+.map-languages {
+  position: fixed;
+  right: var(--edge);
+  bottom: calc(var(--edge-y) + 3.875rem);
+  pointer-events: auto;
+}
+
+/* In a short window the last star stands right above that corner. */
+@media (max-height: 700px) {
+  .map-languages {
+    right: calc(var(--edge) + 14rem);
+  }
+}
+
+/*
+ * Nine names have room for a second line each on a wide window only. On a small one it is
+ * there for the name being pointed at, and for whoever is listening.
+ */
+@media (max-width: 1199px), (max-height: 520px) {
+  .map-label:not(:hover, :focus-visible) .map-distance,
+  .map-line-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .map-point:has(:hover, :focus-visible) {
+    z-index: 1;
+  }
+}
+
+/*
+ * The lines under the second and the third name are the closest two on the map. The second
+ * makes room: most of it in Romanian, where both are longest, and some more in a small window.
+ */
+@media (min-width: 1200px) and (min-height: 521px) {
+  .map-point[data-star="vega"] .map-label {
+    translate: var(--room, 0) 0;
+  }
+
+  .map-point[data-star="vega"]:lang(ro) {
+    --room: -2.25rem;
+  }
+}
+
+@media (min-width: 1200px) and (max-width: 1399px) and (min-height: 521px) {
+  .map-point[data-star="vega"] {
+    --room: -1.25rem;
+  }
+
+  .map-point[data-star="vega"]:lang(ro) {
+    --room: -3.5rem;
+  }
+}
+
+/* ------------------------------------------------------------ pictures --- */
+
+/*
+ * A project in front of the star the projects stand around: a dark body, with the star
+ * shining past one side of it and bending around the rest of its edge.
+ */
+.transit {
+  position: fixed;
+  top: 0;
+  left: 0;
+}
+
+.transit-disc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #050403;
+  box-shadow:
+    0 0 1.5px 0.5px color-mix(in srgb, var(--star) 70%, #fff2e0),
+    0 0 44px -6px color-mix(in srgb, var(--star) 80%, transparent);
+  opacity: 0;
+  transition: opacity 260ms linear;
+}
+
+.transit-disc[data-lit="true"] {
+  opacity: 1;
+  animation: transit 1100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* From the project's own star, which is the size it has there. */
+@keyframes transit {
+  from {
+    opacity: 0;
+    transform: translate(var(--from-x), var(--from-y)) scale(var(--from-size));
+  }
+  12% {
+    opacity: 1;
+  }
+}
+
+.transit-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.transit-face > div {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 420ms linear;
+}
+
+.transit-face > div[data-lit="true"] {
+  opacity: 1;
+}
+
+.transit-face img {
+  position: absolute;
+  max-width: none;
+}
+
+/* A sheet of white held up against the star would be all there is to see. Like this it is a moon. */
+.transit-face > div[data-light="true"] {
+  background: #fff;
+  filter: brightness(0.78);
+}
+
+/* It is a ball: darker towards the edge, except where the light gets around it. */
+.transit-face::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 66%, rgb(5 4 3 / 0.4) 82%, rgb(5 4 3 / 0.92) 99%);
+  box-shadow:
+    inset -5px 5px 9px -4px color-mix(in srgb, var(--star) 55%, #ffe3bd),
+    inset -22px 20px 46px -22px color-mix(in srgb, var(--star) 80%, transparent);
+  content: "";
+}
+
+.picture {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  background: #0b0b0b;
+  cursor: zoom-in;
+}
+
+.picture img {
+  filter: brightness(0.82);
+  transition: filter 620ms var(--ease-expose);
+}
+
+.picture:is(:hover, :focus-visible) img {
+  filter: brightness(1.06);
+}
+
+/* Says what a click does. At the top, because the foot of a picture is often still in the dark. */
+.picture-opens {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0.375rem 0.75rem;
+  background: var(--color-void);
+  color: var(--color-ink);
+  opacity: 0;
+  transition: opacity 260ms linear;
+}
+
+.picture:focus-visible .picture-opens {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .picture:hover .picture-opens {
+    opacity: 1;
+  }
+}
+
+/* Drawn on white, which would be the brightest thing in the sky. It waits in half light. */
+.picture[data-light="true"] img,
+.viewer-picture[data-light="true"] {
+  background: #fff;
+}
+
+.picture[data-light="true"] img {
+  filter: brightness(0.74);
+}
+
+.picture[data-light="true"]:is(:hover, :focus-visible) img {
+  filter: brightness(0.94);
+}
+
+.viewer {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+}
+
+.viewer::backdrop {
+  background: var(--color-void);
+  animation: expose 420ms linear;
+}
+
+.viewer-figure {
+  display: grid;
+  height: 100%;
+  box-sizing: border-box;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  padding: var(--edge-y) var(--edge) calc(var(--edge-y) - 9px);
+  gap: 0.75rem;
+  pointer-events: none;
+}
+
+.viewer-figure > * {
+  pointer-events: auto;
+}
+
+.viewer-picture {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 100%;
+  align-self: center;
+  object-fit: contain;
+  animation: expose 700ms var(--ease-expose) backwards;
+}
+
+.viewer-picture[data-light="true"] {
+  filter: brightness(0.86);
+}
+
+.viewer-caption {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 2rem;
+  color: var(--color-ink);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+/* --------------------------------------------------------------- video --- */
+
+.player {
+  position: relative;
+}
+
+.player-picture {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+
+/* A picture begins where its edge is, and a line of text below its own. This makes up for it. */
+@media (min-width: 900px) {
+  .scene-body .player {
+    /* As wide as leaves room for its caption above the place where the words go dark. */
+    max-width: max(
+      20rem,
+      calc((100dvh - 4.2 * var(--edge-y) - 21.8rem - max(0px, (100vw - 90rem) * 0.12)) * 16 / 9)
     );
-  }
-
-  /* Small parallax shift for handheld chrome, same source as the sheen. */
-  .u-tilt-shift {
-    transform: translate3d(calc(var(--tilt-ny) * -7px), calc(var(--tilt-nx) * -7px), 0);
-  }
-
-  /* Custom player scrub and volume bars, so the browser default thumb never appears. */
-  .u-scrub {
-    -webkit-appearance: none;
-    appearance: none;
-  }
-
-  .u-scrub::-webkit-slider-runnable-track {
-    height: 3px;
-    border-radius: 999px;
-    background: transparent;
-  }
-
-  .u-scrub::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 10px;
-    height: 10px;
-    margin-top: -3.5px;
-    border-radius: 999px;
-    background: var(--color-signal);
-    box-shadow: 0 0 6px 0 color-mix(in srgb, var(--color-signal) 70%, transparent);
-  }
-
-  .u-scrub::-moz-range-track {
-    height: 3px;
-    border-radius: 999px;
-    background: transparent;
-  }
-
-  .u-scrub::-moz-range-thumb {
-    width: 10px;
-    height: 10px;
-    border: none;
-    border-radius: 999px;
-    background: var(--color-signal);
-    box-shadow: 0 0 6px 0 color-mix(in srgb, var(--color-signal) 70%, transparent);
+    margin-top: -1.25rem;
   }
 }
 
-@keyframes panel-in {
+/* The picture and the words under it are one button. */
+.player-start {
+  display: block;
+  width: 100%;
+  cursor: pointer;
+  text-align: left;
+}
+
+.player:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 6px;
+}
+
+/* A cover is made to be loud in a list of covers. Here it waits in the dark until asked. */
+.player-start img {
+  filter: saturate(0.45) brightness(0.56);
+  transition: filter 900ms var(--ease-expose);
+}
+
+.player-start:is(:hover, :focus-visible) img {
+  filter: none;
+}
+
+.player-caption {
+  display: flex;
+  min-height: 1.75rem;
+  align-items: baseline;
+  margin-top: 0.75rem;
+  color: var(--color-muted);
+  font-size: 1.0625rem;
+  gap: 0.875rem;
+  line-height: 1.5;
+}
+
+.player-verb {
+  flex: none;
+  background: linear-gradient(currentColor 0 0) left 100% / 0 1px no-repeat;
+  color: var(--color-ink);
+  font-size: 1.375rem;
+  font-stretch: 112%;
+  letter-spacing: -0.015em;
+  line-height: 1.75rem;
+  transition: background-size 420ms var(--ease-expose);
+}
+
+.player-start:is(:hover, :focus-visible) .player-verb {
+  background-size: 100% 1px;
+}
+
+.player[data-full="true"] .player-caption {
+  display: none;
+}
+
+.player[data-full="true"] {
+  display: grid;
+  place-items: center;
+}
+
+.player[data-full="true"] .player-picture {
+  width: min(100vw, calc(100dvh * 16 / 9));
+}
+
+.player-embed,
+.player-embed iframe,
+.player-veil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.player-embed iframe {
+  pointer-events: none;
+}
+
+.player-veil {
+  display: grid;
+  background: rgb(0 0 0 / 0.9);
+  cursor: pointer;
+  place-items: center;
+  transition: opacity 240ms linear;
+}
+
+.player-veil[data-lit="true"] {
+  opacity: 0;
+}
+
+.player-veil img {
+  filter: saturate(0.28) brightness(0.36);
+}
+
+/* A cover has lettering of its own. This gives the word a dark place to stand. */
+.player-veil::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: radial-gradient(closest-side, rgb(4 4 4 / 0.78), rgb(4 4 4 / 0.56) 42%, transparent 88%);
+  content: "";
+  transition: opacity 420ms linear;
+}
+
+.player-word {
+  position: relative;
+  z-index: 1;
+  font-size: clamp(2rem, 9cqi, 4rem);
+  font-stretch: 125%;
+  font-weight: 300;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  transition: opacity 260ms linear;
+}
+
+.player-word[data-waiting="true"] {
+  animation: waiting 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes waiting {
   from {
-    opacity: 0;
-    transform: translateY(14px);
-    filter: blur(6px);
+    opacity: 1;
   }
   to {
-    opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
+    opacity: 0.3;
   }
 }
 
-@keyframes hologram-drift {
-  0%,
-  100% {
-    background-position: 0 0;
-  }
-  50% {
-    background-position: 0 14px;
-  }
+.player-trouble {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 2.5rem 1.25rem 1rem;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.9), transparent);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-  }
+.player-controls {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 2rem 1.25rem 0.25rem;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.88), transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms linear;
 }
 
-@keyframes waypoint-in {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.player-controls:is([data-shown="true"], :focus-within) {
+  opacity: 1;
+  pointer-events: auto;
 }
 
-@keyframes sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(6%);
+/* The same line and dot as the sound control. */
+.range {
+  height: 24px;
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  background:
+    linear-gradient(var(--color-ink) 0 0) left center / calc(var(--at) * 100%) 2px no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.4) 0 0) left center / calc(var(--loaded) * 100%) 2px no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.22) 0 0) left center / 100% 2px no-repeat;
+  cursor: pointer;
+}
+
+.range::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-ink);
+}
+
+.range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-ink);
+}
+
+.field-message {
+  max-height: 14rem;
+  field-sizing: content;
+  min-height: 4.25rem;
+  resize: none;
+}
+
+/*
+ * A small window, or a large one zoomed in to twice its size. The star goes behind
+ * the words, which take the whole width.
+ */
+@media (max-width: 899px), (max-height: 520px) {
+  .scene {
+    inset: 0 0 0 var(--edge);
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+
+  .scrim {
+    background: rgb(4 4 4 / 0.8);
+  }
+
+  .corners-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .year-readout,
+  .transit {
+    display: none;
+  }
+
+  .scene-track {
+    left: var(--edge);
   }
 }

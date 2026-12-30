@@ -1,52 +1,40 @@
 "use client";
 
-/** Aldebaran: the things that keep the rest of it fuelled. */
+/**
+ * Passions: four short chapters under four equal names. The two that have produced something
+ * with a name of its own, a band and a book, carry that name under theirs, as large as a title.
+ */
 
-import { Eyebrow, Tag, interactiveCursorProps } from "@/components/ui/primitives";
-import { ExternalIcon, PassionGlyph } from "@/components/ui/Icon";
-import { PASSIONS } from "@/lib/content/passions";
+import { useCopy } from "@/components/language/LanguageProvider";
+import { Heading } from "@/components/ui/Heading";
+import { InlineLink } from "@/components/ui/primitives";
 
 export function PassionsSection() {
+  const { passions } = useCopy();
   return (
-    <div className="space-y-5">
-      {PASSIONS.map((passion) => (
-        <section key={passion.kind} className="space-y-2">
-          <header className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-[3px] border border-ember/30 text-ember">
-              <PassionGlyph kind={passion.kind} size={15} />
-            </span>
-            <p className="font-display text-[13px] tracking-tight text-frost">{passion.title}</p>
-          </header>
-
-          <div className="space-y-2 pl-9">
-            {passion.body.map((paragraph) => (
-              <p key={paragraph.slice(0, 24)} className="text-[12.5px] leading-relaxed text-mist">
+    <div className="@container">
+      <div className="exposes space-y-14">
+        {passions.map((passion) => (
+          <article key={passion.kind} className="space-y-4">
+            <Heading className="type-heading">{passion.title}</Heading>
+            {passion.work ? (
+              <p className="wide -ml-[0.05em] text-[clamp(2rem,9cqi,4rem)] leading-[0.98] font-light tracking-[-0.035em] text-balance">
+                {passion.work}
+              </p>
+            ) : null}
+            {passion.body.map((paragraph, i) => (
+              <p key={i} className="type-prose">
                 {paragraph}
               </p>
             ))}
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              {passion.notes.map((note) => (
-                <Tag key={note}>{note}</Tag>
-              ))}
-              {passion.href ? (
-                <a
-                  href={passion.href}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.16em] text-dim transition-colors hover:text-signal"
-                  {...interactiveCursorProps}
-                >
-                  {passion.hrefLabel ?? "Visit"}
-                  <ExternalIcon size={11} />
-                </a>
-              ) : null}
-            </div>
-          </div>
-        </section>
-      ))}
-
-      <Eyebrow>There is more, but this is the part that shapes the work.</Eyebrow>
+            {passion.href ? (
+              <p className="type-prose">
+                <InlineLink href={passion.href}>{passion.hrefLabel}</InlineLink>
+              </p>
+            ) : null}
+          </article>
+        ))}
+      </div>
     </div>
   );
 }

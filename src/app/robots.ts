@@ -12,8 +12,7 @@ import { SITE } from "@/lib/content/links";
  * them only look for their own user agent and because naming them makes the
  * decision explicit rather than accidental.
  *
- * Only two things are closed: the API, which returns data rather than
- * documents, and the shader lab, which is a workbench.
+ * Only the API is closed, because it returns data rather than documents.
  */
 
 /** Crawlers that feed answer engines, model training or both. */
@@ -40,11 +39,11 @@ const AI_AGENTS: readonly string[] = [
   "YouBot",
 ];
 
-const CLOSED_PATHS: readonly string[] = ["/api/", "/galaxy-lab"];
+const CLOSED_PATHS: readonly string[] = ["/api/"];
 
 export default function robots(): MetadataRoute.Robots {
-  // The curriculum is a document rather than data, and a PDF that ranks for the
-  // name is worth having, so it is carved back out of the closed API.
+  // The curriculum used to be served from here. The old address stays open, so that
+  // whoever knows it finds out where the document went.
   const allowance = { allow: ["/", "/api/cv"], disallow: [...CLOSED_PATHS] };
 
   return {
@@ -53,6 +52,5 @@ export default function robots(): MetadataRoute.Robots {
       ...AI_AGENTS.map((userAgent) => ({ userAgent, ...allowance })),
     ],
     sitemap: `${SITE.url}/sitemap.xml`,
-    host: SITE.url,
   };
 }

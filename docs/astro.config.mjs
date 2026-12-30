@@ -37,12 +37,17 @@ export default defineConfig({
             { label: "The 3D layer", slug: "architecture/canvas" },
             { label: "The overlay", slug: "architecture/overlay" },
             { label: "The handheld build", slug: "architecture/handheld" },
+            { label: "The opening", slug: "architecture/opening" },
+            { label: "Sound", slug: "architecture/sound" },
+            { label: "The ending", slug: "architecture/ending" },
+            { label: "Your star", slug: "architecture/your-star" },
           ],
         },
         {
           label: "Content",
           items: [
             { label: "Content model", slug: "content/model" },
+            { label: "Languages", slug: "content/languages" },
             { label: "Adding a star", slug: "content/adding-a-star" },
             { label: "Adding a project", slug: "content/adding-a-project" },
           ],

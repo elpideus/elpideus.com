@@ -12,7 +12,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { interactiveCursorProps } from "@/components/ui/primitives";
+import { useCopy } from "@/components/language/LanguageProvider";
 
 /** Logical play field. The canvas is scaled to it, so layout cannot warp play. */
 const VIEW_W = 760;
@@ -62,9 +62,9 @@ interface Star {
 }
 
 const COLOUR = {
-  sky: "#05040a",
-  haze: "rgba(179, 156, 255, 0.16)",
-  star: "#93a4c4",
+  sky: "#040404",
+  haze: "rgba(243, 241, 237, 0.08)",
+  star: "#aeaaa3",
   /* Martian dust hanging over the horizon, warm where the surface begins. */
   dust: "rgba(198, 106, 62, 0.22)",
   ridge: "#8c4526",
@@ -83,8 +83,6 @@ const COLOUR = {
   kick: "rgba(198, 118, 74, 0.5)",
   hazard: "#964a29",
   hazardEdge: "#c9714a",
-  text: "#e9f1ff",
-  dim: "#62718f",
 } as const;
 
 function readBest(): number {
@@ -94,6 +92,7 @@ function readBest(): number {
 }
 
 export function DriftRun() {
+  const { rovers } = useCopy();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [score, setScore] = useState(0);
   const [best, setBest] = useState(0);
@@ -457,21 +456,6 @@ export function DriftRun() {
       if (phaseNow !== RunPhase.Running) {
         ctx!.fillStyle = "rgba(5, 4, 10, 0.72)";
         ctx!.fillRect(0, 0, VIEW_W, VIEW_H);
-        ctx!.textAlign = "center";
-        ctx!.fillStyle = COLOUR.text;
-        ctx!.font = "600 15px ui-monospace, monospace";
-        ctx!.fillText(
-          phaseNow === RunPhase.Lost ? "SIGNAL LOST" : "TRAILBLAZING ROVERS",
-          VIEW_W / 2,
-          VIEW_H / 2 - 8,
-        );
-        ctx!.fillStyle = COLOUR.dim;
-        ctx!.font = "500 11px ui-monospace, monospace";
-        ctx!.fillText(
-          phaseNow === RunPhase.Lost ? "space to relaunch" : "space or click to launch",
-          VIEW_W / 2,
-          VIEW_H / 2 + 12,
-        );
       }
     }
 
@@ -553,23 +537,33 @@ export function DriftRun() {
 
   return (
     <div className="select-none">
-      <canvas
-        ref={canvas}
-        width={VIEW_W}
-        height={VIEW_H}
-        className="block w-full rounded-[6px] border border-[var(--panel-rule)] bg-[#05040a]"
-        aria-label="Trailblazing Rovers, a small endless runner across Mars. Space to jump."
-        role="img"
-        {...interactiveCursorProps}
-      />
+      <div className="relative">
+        <canvas
+          ref={canvas}
+          width={VIEW_W}
+          height={VIEW_H}
+          className="rovers-field"
+          aria-label={rovers.label}
+          role="img"
+        />
+        {phase === RunPhase.Running ? null : (
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+            <p className="type-lead">
+              {phase === RunPhase.Lost ? rovers.over : rovers.start}
+            </p>
+            <p className="type-caption">
+              {phase === RunPhase.Lost ? rovers.again : rovers.startNote}
+            </p>
+          </div>
+        )}
+      </div>
 
-      <div className="mt-2 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.18em] text-dim">
+      <div className="rovers-score type-ui">
         <span>
-          {phase === RunPhase.Lost ? "wreck logged" : "distance"}{" "}
-          <span className="text-frost">{String(score).padStart(5, "0")}</span>
+          {rovers.distance} <b>{score}</b>
         </span>
         <span>
-          best <span className="text-halo">{String(best).padStart(5, "0")}</span>
+          {rovers.best} <b>{best}</b>
         </span>
       </div>
     </div>

@@ -1,49 +1,44 @@
 "use client";
 
-/** Vega: how the person behind the work actually operates. */
+/**
+ * About: a letter. Paragraphs set to be read, then the principles as a run of
+ * statements that each finish their own thought.
+ */
 
-import { Eyebrow, Hairline, Prose, Tag } from "@/components/ui/primitives";
-import { PROFILE } from "@/lib/content/profile";
+import { useCopy } from "@/components/language/LanguageProvider";
+import { Heading } from "@/components/ui/Heading";
+import { useToday } from "@/lib/hooks/useToday";
 
 export function AboutSection() {
+  const { letterOf, profile } = useCopy();
+  const { opening, principlesTitle, closing } = letterOf(useToday());
   return (
-    <div className="space-y-5">
-      <Prose>
-        {PROFILE.intro.map((paragraph) => (
-          <p key={paragraph.slice(0, 24)}>{paragraph}</p>
-        ))}
-      </Prose>
+    <div className="exposes space-y-6">
+      {opening.map((paragraph, i) => (
+        <p key={i} className="type-lead max-w-[34em]">
+          {paragraph}
+        </p>
+      ))}
 
-      <div className="flex flex-wrap gap-1.5">
-        {PROFILE.facts.map((fact) => (
-          <Tag key={fact.label}>
-            <span className="text-dim">{fact.label}</span>
-            <span className="mx-1.5 text-signal/50">/</span>
-            <span className="text-frost">{fact.value}</span>
-          </Tag>
-        ))}
-      </div>
-
-      <Hairline />
-
-      <div>
-        <Eyebrow className="mb-3">Operating principles</Eyebrow>
-        <ul className="space-y-3.5">
-          {PROFILE.principles.map((principle) => (
-            <li key={principle.title} className="border-l border-signal/25 pl-3">
-              <p className="font-display text-[13px] tracking-tight text-frost">{principle.title}</p>
-              <p className="mt-1 text-[12.5px] leading-relaxed text-mist">{principle.body}</p>
-            </li>
+      <section className="pt-8" aria-label={principlesTitle}>
+        <Heading className="type-heading mb-6">{principlesTitle}</Heading>
+        <dl className="max-w-[62ch] space-y-5 text-[1.0625rem] leading-[1.55]">
+          {profile.principles.map((principle, i) => (
+            <div key={i}>
+              <dt className="inline font-medium">{principle.title}. </dt>
+              <dd className="inline text-muted">{principle.body}</dd>
+            </div>
           ))}
-        </ul>
-      </div>
+        </dl>
+      </section>
 
-      <Hairline />
-
-      <div>
-        <Eyebrow className="mb-2">{PROFILE.learning.title}</Eyebrow>
-        <p className="text-[12.5px] leading-relaxed text-mist">{PROFILE.learning.body}</p>
-      </div>
+      <section className="space-y-6 pt-8">
+        {closing.map((paragraph, i) => (
+          <p key={i} className="type-lead max-w-[34em]">
+            {paragraph}
+          </p>
+        ))}
+      </section>
     </div>
   );
 }

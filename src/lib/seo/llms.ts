@@ -11,35 +11,48 @@
  * is written to survive being quoted out of context.
  */
 
-import { CHANNEL } from "@/lib/content/studio";
-import { CONTACT, JOURNAL } from "@/lib/content/contact";
-import { CRAFT_JOURNEY, ENGINEERING_JOURNEY, type JourneyEntry } from "@/lib/content/journey";
-import { KIT } from "@/lib/content/kit";
-import { PASSIONS } from "@/lib/content/passions";
-import { PROFILE, ageAt, yearsCoding } from "@/lib/content/profile";
-import { PROJECTS } from "@/lib/content/projects";
-import { SITE, SOCIALS } from "@/lib/content/links";
-import { JOURNEY, getStar, satellitesOf } from "@/lib/graph/nodes";
+import { JOURNEY, satellitesOf, starByRef } from "@/lib/graph/nodes";
 import { StarId } from "@/lib/graph/types";
-import { absolute } from "./jsonLd";
-import { starPageCopy } from "./pages";
-import { starPath } from "./routes";
+import type { JourneyEntry } from "@/lib/content/journey";
+import { SITE, SOCIALS } from "@/lib/content/links";
+import { PROFILE, ageAt, yearsCoding } from "@/lib/content/profile";
+import { copyIn, pagesIn } from "@/lib/content/server";
+import { CHANNEL } from "@/lib/content/studio";
+import { DEFAULT_LANGUAGE, LANGUAGES } from "@/lib/i18n/language";
+
+import { absolute } from "./addresses";
+import { starPageCopy as pageCopy } from "./pages";
+import { curriculumPath, starPath, yourStarPath } from "./routes";
+
+/** Models read English best, and the other languages say the same things. */
+const LANGUAGE = DEFAULT_LANGUAGE;
+
+const COPY = copyIn(LANGUAGE);
+const PAGES = pagesIn(LANGUAGE);
+
+const starPageCopy = (id: StarId) => pageCopy(id, LANGUAGE);
+const addressOf = (id: StarId) => absolute(starPath(id, LANGUAGE));
+const CURRICULUM = absolute(curriculumPath(LANGUAGE));
+
+/** "Italian at https://elpideus.com/it": where the same site is in another language. */
+const TRANSLATIONS = LANGUAGES.filter(({ id }) => id !== LANGUAGE).map(
+  ({ id, name }) => `- [${name}](${absolute(starPath(StarId.Sirius, id))})`,
+);
 
 function entryLine(entry: JourneyEntry): string {
-  return `- **${entry.year}, ${entry.title}** (${entry.focus}): ${entry.body} Tags: ${entry.tags.join(", ")}.`;
+  return `- **${entry.years}, ${entry.title}** (${entry.focus}): ${entry.body} Tags: ${entry.tags.join(", ")}.`;
 }
 
 /** The short index: what the site is, and where everything lives. */
 export function llmsIndex(): string {
-  const sections = JOURNEY.map((id) => {
-    const star = getStar(id);
-    const copy = starPageCopy(id);
-    return `- [${star.section}](${absolute(starPath(id))}): ${copy.description}`;
-  });
+  const { profile, contact } = COPY;
+  const sections = JOURNEY.map(
+    (id) => `- [${COPY.star(id).section}](${addressOf(id)}): ${starPageCopy(id).description}`,
+  );
 
-  const projects = satellitesOf(StarId.Betelgeuse).map((star) => {
-    const copy = starPageCopy(star.id);
-    return `- [${copy.heading}](${absolute(starPath(star.id))}): ${copy.summary}`;
+  const projects = satellitesOf(StarId.Betelgeuse).map(({ id }) => {
+    const { heading, summary } = starPageCopy(id);
+    return `- [${heading}](${addressOf(id)}): ${summary}`;
   });
 
   return [
@@ -47,11 +60,12 @@ export function llmsIndex(): string {
     "",
     `> ${starPageCopy(StarId.Sirius).summary}`,
     "",
-    `${PROFILE.name} is ${ageAt()} years old, has been writing code for ${yearsCoding()} years and is based in ${PROFILE.location}. ${CONTACT.availability}`,
+    `${PROFILE.name} is ${ageAt()} years old, has been writing code for ${yearsCoding()} years and is based in ${profile.location}. ${contact.availability}`,
     "",
     "## Sections",
     "",
     ...sections,
+    `- [Your star](${absolute(yourStarPath(LANGUAGE))}): ${PAGES.yourStar.description}`,
     "",
     "## Projects",
     "",
@@ -60,7 +74,11 @@ export function llmsIndex(): string {
     "## Elsewhere",
     "",
     ...SOCIALS.map((link) => `- [${link.label}](${link.href}): ${link.handle}`),
-    `- [Curriculum vitae, PDF](${SITE.url}/api/cv)`,
+    `- [Curriculum vitae, PDF](${CURRICULUM})`,
+    "",
+    "## In other languages",
+    "",
+    ...TRANSLATIONS,
     "",
     "## Full text",
     "",
@@ -71,10 +89,11 @@ export function llmsIndex(): string {
 
 /** The whole site as one markdown document. */
 export function llmsFull(): string {
+  const { profile, contact, journal, channel, tracks } = COPY;
   const lines: string[] = [
     `# ${PROFILE.name} (elpideus)`,
     "",
-    `Source: ${SITE.url}. Licence: GPL-3.0-or-later. Language: English.`,
+    `Source: ${SITE.url}. Licence: GPL-3.0-or-later. Language: English, and the same in Italian and Romanian.`,
     "",
     `> ${starPageCopy(StarId.Sirius).summary}`,
     "",
@@ -82,47 +101,39 @@ export function llmsFull(): string {
     "",
     `- Full name: ${PROFILE.name}`,
     `- Known online as: ${PROFILE.handle}`,
-    `- Role: ${PROFILE.role}`,
+    `- Role: ${profile.role}`,
     `- Age: ${ageAt()}`,
     `- Years writing code: ${yearsCoding()}`,
-    `- Location: ${PROFILE.location}. ${PROFILE.locationNote}`,
+    `- Location: ${profile.location}. ${profile.locationNote}`,
     `- Email: ${PROFILE.email}`,
-    `- Availability: ${CONTACT.availability} ${CONTACT.responseTime}`,
-    ...PROFILE.facts.map((fact) => `- ${fact.label}: ${fact.value}`),
+    `- Availability: ${contact.availability} ${contact.responseTime}`,
+    ...profile.facts.map((fact) => `- ${fact.label}: ${fact.value}`),
     "",
     "## About",
     "",
-    ...PROFILE.intro.flatMap((paragraph) => [paragraph, ""]),
+    ...profile.intro.flatMap((paragraph) => [paragraph, ""]),
     "### Principles",
     "",
-    ...PROFILE.principles.flatMap((principle) => [`**${principle.title}.** ${principle.body}`, ""]),
-    `**${PROFILE.learning.title}.** ${PROFILE.learning.body}`,
+    ...profile.principles.flatMap((principle) => [`**${principle.title}.** ${principle.body}`, ""]),
+    `**${profile.learning.title}.** ${profile.learning.body}`,
     "",
     "## Trajectory",
     "",
-    "### Engineering",
-    "",
-    ...ENGINEERING_JOURNEY.map(entryLine),
-    "",
-    "### Video and craft",
-    "",
-    ...CRAFT_JOURNEY.map(entryLine),
-    "",
+    ...tracks.flatMap(({ label, entries }) => [`### ${label}`, "", ...entries.map(entryLine), ""]),
     "## Projects",
     "",
   ];
 
-  for (const project of PROJECTS) {
-    const star = satellitesOf(StarId.Betelgeuse).find((node) => node.ref === project.slug);
+  for (const project of COPY.projects) {
     lines.push(
       `### ${project.name}`,
       "",
-      `- URL: ${absolute(star ? starPath(star.id) : `/projects/${project.slug}`)}`,
+      `- URL: ${addressOf(starByRef(project.slug)?.id ?? StarId.Betelgeuse)}`,
       `- Period: ${project.period}`,
-      `- Status: ${project.status}`,
+      `- Status: ${project.standing}`,
       ...(project.client ? [`- Client: ${project.client}`] : []),
       `- Stack: ${project.stack.join(", ")}`,
-      ...project.links.map((link) => `- ${link.kind}: ${link.href}`),
+      ...project.links.map((link) => `- ${PAGES.labels.links[link.kind]}: ${link.href}`),
       "",
       project.summary,
       "",
@@ -133,17 +144,17 @@ export function llmsFull(): string {
   lines.push(
     "## Toolkit",
     "",
-    ...KIT.map((section) => `- **${section.group}** (${section.note}) ${section.items.join(", ")}.`),
+    ...COPY.kit.sections.map((section) => `- **${section.group}** (${section.note}) ${section.items.join(", ")}.`),
     "",
     "## Studio",
     "",
-    ...CHANNEL.body.flatMap((paragraph) => [paragraph, ""]),
-    `- Channel: ${CHANNEL.href}, opened ${CHANNEL.opened}`,
+    ...channel.body.flatMap((paragraph) => [paragraph, ""]),
+    `- Channel: ${CHANNEL.href}, opened ${channel.opened}`,
     `- Tools: ${CHANNEL.tools.join(", ")}`,
     "",
     "## Passions",
     "",
-    ...PASSIONS.flatMap((passion) => [
+    ...COPY.passions.flatMap((passion) => [
       `### ${passion.title}`,
       "",
       ...passion.body.flatMap((paragraph) => [paragraph, ""]),
@@ -152,13 +163,13 @@ export function llmsFull(): string {
     ]),
     "## Journal",
     "",
-    `${JOURNAL.badge}. ${JOURNAL.body.join(" ")}`,
+    `${journal.badge}. ${journal.body.join(" ")}`,
     "",
     "## Contact",
     "",
-    ...CONTACT.body.flatMap((paragraph) => [paragraph, ""]),
+    ...contact.body.flatMap((paragraph) => [paragraph, ""]),
     ...SOCIALS.map((link) => `- ${link.label}: ${link.href} (${link.handle})`),
-    `- Curriculum vitae, PDF: ${SITE.url}/api/cv`,
+    `- Curriculum vitae, PDF: ${CURRICULUM}`,
     "",
   );
 

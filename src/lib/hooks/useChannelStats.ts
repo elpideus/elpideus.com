@@ -62,17 +62,3 @@ export function useChannelStats(): ChannelStats {
 
   return stats;
 }
-
-/** Drops a trailing zero decimal, so 1.0 reads as 1 rather than 1.0. */
-function trim(value: string): string {
-  return value.replace(/\.0+$/, "");
-}
-
-/** Compact human readable formatting, for example 1.4K, 1M or 1.02M. */
-export function formatCount(value: number): string {
-  if (value >= 1_000_000) {
-    return `${trim((value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 2))}M`;
-  }
-  if (value >= 1_000) return `${trim((value / 1_000).toFixed(value >= 10_000 ? 0 : 1))}K`;
-  return String(value);
-}

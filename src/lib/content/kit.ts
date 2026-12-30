@@ -1,44 +1,55 @@
-/** The toolkit shown on Antares. */
+/**
+ * The toolkit scene, set as a credits roll.
+ *
+ * The list is what Stefan says he works with. Which projects a tool is in is not written
+ * here: it is read from what each project says it is made with, so neither can claim
+ * something the other does not.
+ */
 
-/** Groups of the stack, ordered the way they are rendered. */
+import { PROJECT_FACTS, type ProjectFacts } from "./projects";
+
+/** Groups of the stack. */
 export enum KitGroup {
-  Languages = "Languages",
-  Frameworks = "Frameworks and runtimes",
-  Data = "Data",
-  Systems = "Systems and shipping",
-  Design = "Design and video",
+  Languages = "languages",
+  Frameworks = "frameworks",
+  Data = "data",
+  Systems = "systems",
+  Design = "design",
 }
 
+/** In the order they are rendered. */
+export const KIT_ITEMS: Readonly<Record<KitGroup, readonly string[]>> = {
+  [KitGroup.Languages]: ["TypeScript", "JavaScript", "Java", "Kotlin", "Python", "Rust", "PHP", "Bash", "HTML", "CSS", "Sass"],
+  [KitGroup.Frameworks]: ["Node", "Bun", "Next.js", "React", "Express", "Tailwind", "discord.js"],
+  [KitGroup.Data]: ["PostgreSQL", "MySQL", "SQLite", "MongoDB", "Prisma"],
+  [KitGroup.Systems]: ["Linux", "Fedora", "Arch", "Debian", "Ubuntu", "Kali", "Windows", "Nginx", "Vercel", "Git", "GitHub"],
+  [KitGroup.Design]: ["DaVinci Resolve", "Premiere Pro", "After Effects", "Photoshop", "Illustrator", "Figma"],
+};
+
 export interface KitSection {
-  readonly group: KitGroup;
+  readonly id: KitGroup;
+  readonly group: string;
   readonly note: string;
   readonly items: readonly string[];
 }
 
-export const KIT: readonly KitSection[] = [
-  {
-    group: KitGroup.Languages,
-    note: "Nine years of picking the right one for the problem.",
-    items: ["TypeScript", "JavaScript", "Java", "Kotlin", "Python", "PHP", "Bash", "HTML", "CSS", "Sass"],
-  },
-  {
-    group: KitGroup.Frameworks,
-    note: "Where most of the daily work happens.",
-    items: ["Node", "Bun", "Next.js", "React", "Express", "Tailwind", "discord.js"],
-  },
-  {
-    group: KitGroup.Data,
-    note: "Relational by default, document when it earns it.",
-    items: ["PostgreSQL", "MySQL", "SQLite", "MongoDB", "Prisma"],
-  },
-  {
-    group: KitGroup.Systems,
-    note: "Linux at home, everywhere from a VPS to the edge.",
-    items: ["Linux", "Fedora", "Arch", "Debian", "Ubuntu", "Kali", "Windows", "Nginx", "Vercel", "Git", "GitHub"],
-  },
-  {
-    group: KitGroup.Design,
-    note: "The other half of the craft.",
-    items: ["DaVinci Resolve", "Premiere Pro", "After Effects", "Photoshop", "Illustrator", "Figma"],
-  },
-] as const;
+/** What a project calls a tool that goes by another name here. SCSS is how Sass is written. */
+const ALIASES: Readonly<Record<string, string>> = { SCSS: "Sass" };
+
+const IN_PROJECTS = new Map<string, ProjectFacts[]>();
+for (const project of PROJECT_FACTS) {
+  for (const part of project.stack) {
+    const tool = ALIASES[part] ?? part;
+    IN_PROJECTS.set(tool, [...(IN_PROJECTS.get(tool) ?? []), project]);
+  }
+}
+
+/** The projects a tool is in, strongest first. None for most: he uses it, and it is not in one of these. */
+export function projectsWith(tool: string): readonly ProjectFacts[] {
+  return IN_PROJECTS.get(tool) ?? [];
+}
+
+/** Every project that something in the kit was used for. */
+export const KIT_PROJECTS: readonly ProjectFacts[] = PROJECT_FACTS.filter((project) =>
+  Object.values(KIT_ITEMS).some((items) => items.some((tool) => projectsWith(tool).includes(project))),
+);

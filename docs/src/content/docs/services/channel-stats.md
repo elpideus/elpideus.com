@@ -23,4 +23,5 @@ the quota.
 Failures go to `console.error` only. The visitor sees plausible numbers either way, which is the
 point: a third party outage must never become visible damage on a personal site.
 
-Formatting is handled by `formatCount`, which renders 1400 as `1.4K` and 1020000 as `1.02M`.
+The numbers are said as a sentence by `channelSentence` in `src/lib/content/studio.ts`, rounded down
+so it stays true between updates: "more than 1,400", "more than a million".

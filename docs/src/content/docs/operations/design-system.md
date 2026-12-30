@@ -1,39 +1,62 @@
 ---
 title: Design system
-description: Tokens, surfaces and the small set of primitives everything is built from.
+description: One typeface, five colours and a few classes.
 ---
+
+The reasons are in `.agents/direction.md`. The code is `src/app/globals.css`.
 
 ## Tokens
 
-Defined once in `src/app/globals.css` under Tailwind's `@theme`, named by role rather than by
-colour.
+Under Tailwind's `@theme`:
 
 | Token | Role |
 | --- | --- |
-| `--color-void`, `--color-abyss`, `--color-hull` | Backgrounds, darkest to lightest. |
-| `--color-frost`, `--color-mist`, `--color-dim` | Text, strongest to quietest. |
-| `--color-signal` | The cold accent. Interface, links, focus. |
-| `--color-ember`, `--color-beacon`, `--color-verdant` | Warm accents for passions, the beacon star and satellites. |
-| `--color-warning` | Dormant and failure states. |
+| `--color-void` | The background, `#040404`. |
+| `--color-ink` | Text, a warm white. |
+| `--color-muted` | Quieter text. |
+| `--color-line` | Rules, ink at 16 percent. |
+| `--color-star` | The accent: `--star`, the colour of the star in focus. |
+| `--ease-expose` | Arrivals. |
+| `--ease-travel` | Anything that crosses the screen. |
 
-Typography is three families: Space Grotesk for display, Inter for body, JetBrains Mono for labels
-and metadata.
+`--edge` and `--edge-y` set the margins of the frame. The root font size grows on large screens.
 
-## Utilities
+## Type
 
-| Utility | Use |
+One family, Mona Sans, loaded in `src/app/[build]/[language]/layout.tsx` through `next/font/google` with its width
+axis. The title is wide and light.
+
+| Class | Use |
 | --- | --- |
-| `.u-glass` | The frosted instrument surface used by every piece of chrome. |
-| `.u-ticks` | Corner ticks that give a panel its heads up display feel. |
-| `.u-eyebrow` | Uppercase micro label. |
-| `.u-hairline` | Divider that fades at both ends. |
-| `.u-scanlines` | Scanline sheen for holographic media. |
+| `.type-title` | The name of a scene. |
+| `.type-heading` | Headings inside a scene. |
+| `.type-lead` | The opening line of a scene. |
+| `.type-prose` | Running text. |
+| `.type-caption` | Small notes under things. |
+| `.type-ui` | Controls. |
+
+The curriculum PDF uses Helvetica, and the share cards of [Your star](/architecture/your-star/)
+carry their own two files.
+
+## Other classes
+
+| Class | Use |
+| --- | --- |
+| `.scrim` | The soft dark behind text, without an edge. |
+| `.chrome` | The furniture of the frame. |
+| `.exposes` | Children arrive one after another, like light reaching its level. |
+| `.button`, `.link`, `.link-inline` | Controls. Light enters from the side of the pointer. |
+| `.picture`, `.viewer` | Project pictures and their viewer. |
+| `.transit` | A project crossing in front of its star. |
+| `.kit`, `.kit-roll` | The toolkit, across the frame and on a phone. |
+| `.read-on` | The sign that a scene goes on. |
+| `.digit` | A figure in its own cell, so a changing number does not move. |
+| `.skip` | The skip link. |
+
+The opening, sound, phone, 404, ending and Your star have stylesheets of their own, in `src/styles`
+and beside their components.
 
 ## Primitives
 
-`src/components/ui/primitives.tsx` holds `ActionButton`, `ActionLink`, `Tag`, `Eyebrow`,
-`Prose` and `Hairline`, plus `interactiveCursorProps`. Every interactive element spreads those
-props so the custom cursor always knows what it is over.
-
-Icons are drawn inline in `src/components/ui/Icon.tsx` on a 24 unit grid, so the stroke weight
-matches the rest of the interface and no icon package ships to the browser.
+`src/components/ui/primitives.tsx`. See [The overlay](/architecture/overlay/). Icons are drawn
+inline where they are used. No icon package ships.

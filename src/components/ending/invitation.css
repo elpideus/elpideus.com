@@ -1,0 +1,206 @@
+/*
+ * The last row of Contact. Nothing in it is a box: nine stars, a line, and two lines of type.
+ *
+ * Every length of the line is laid flat and turned into its place, so that drawing it is a
+ * scale and nothing is ever painted again. `--from` and `--share` say when its turn is.
+ */
+.invitation {
+  --run: 1300ms;
+
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: 100%;
+  margin-top: 5rem;
+  padding-bottom: 0.5rem;
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.invitation-drawing {
+  position: relative;
+  display: block;
+  aspect-ratio: 768 / 212;
+  /* A star is wider than its place, and the first and the last stand at the very ends. */
+  margin: 0 0.625rem;
+}
+
+.invitation-leg {
+  position: absolute;
+  height: 1px;
+  background: color-mix(in srgb, var(--color-ink) 22%, transparent);
+  transform: rotate(var(--turn));
+  transform-origin: 0 50%;
+}
+
+.invitation-light {
+  position: absolute;
+  inset: -0.25px 0;
+  background: var(--color-ink);
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  /* It goes out as a whole, and is only wound back once it is dark. */
+  transition:
+    opacity 320ms linear,
+    transform 0s linear 320ms;
+}
+
+.invitation-place {
+  --size: calc(clamp(3.25rem, 15cqi, 5.5rem) * var(--bright));
+
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+}
+
+/* The light of it falls off the way light does, so that it has no edge. */
+.invitation-star {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    closest-side,
+    #fff 3.4%,
+    color-mix(in srgb, var(--of) 86%, #fff) 6%,
+    color-mix(in srgb, var(--of) 46%, transparent) 10%,
+    color-mix(in srgb, var(--of) 21%, transparent) 18%,
+    color-mix(in srgb, var(--of) 9%, transparent) 32%,
+    color-mix(in srgb, var(--of) 3%, transparent) 58%,
+    transparent
+  );
+  opacity: 0.8;
+  transform: scale(0.72);
+  transition:
+    opacity 420ms linear,
+    transform 620ms var(--ease-expose);
+}
+
+/*
+ * The invitation: a light goes back along the stars, and then there is a long rest. It is
+ * what the ending does, small enough to be seen only by whoever is looking there.
+ */
+.invitation-place {
+  animation: invitation-pass 8s linear calc(1s + var(--at) * 2.4s) infinite;
+}
+
+@keyframes invitation-pass {
+  0%,
+  16%,
+  100% {
+    transform: scale(1);
+  }
+  4% {
+    transform: scale(1.42);
+  }
+}
+
+/* Not where nobody sees it: far down the phone page, on the way out, or under the ending. */
+.hand-scene:not([data-lit="true"]) .invitation-place,
+.scene:not([data-state="shown"]) .invitation-place,
+[data-aside="true"] .invitation-place,
+.invitation:focus-visible .invitation-place,
+.invitation-drawing[data-pulled="true"] .invitation-place {
+  animation: none;
+}
+
+.invitation-title {
+  position: relative;
+  display: block;
+  width: fit-content;
+  margin-top: 1.25rem;
+  margin-left: -0.045em;
+  font-size: clamp(2rem, 12.4cqi, 4rem);
+  font-stretch: 122%;
+  font-weight: 300;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  /* Set this large it could be taken for a heading, and it is a thing to press. */
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-ink) 36%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color 420ms linear;
+  white-space: nowrap;
+}
+
+/* "Guarda come finisce" is a third longer than "See how it ends", and stays on its line. */
+.invitation:is(:lang(it), :lang(ro)) .invitation-title {
+  font-size: clamp(1.625rem, 10.1cqi, 3.5rem);
+}
+
+.invitation-line {
+  display: block;
+  max-width: 44ch;
+  margin-top: 1.125rem;
+  color: var(--color-muted);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+/* Reached by the thumb, one after the other. */
+.invitation-drawing[data-pulled="true"] .invitation-light {
+  opacity: 1;
+  transition: none;
+}
+
+.invitation-star[data-reached="true"] {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* The ring goes round the words. Round the whole row it would be a box, and cut the stars. */
+.invitation:focus-visible {
+  outline: none;
+}
+
+.invitation:focus-visible .invitation-title {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 0.5rem;
+}
+
+/* Reached by a pointer or the tab key: the light runs back by itself. */
+.invitation:focus-visible .invitation-light {
+  opacity: 1;
+  transform: scaleX(1);
+  transition:
+    opacity 60ms linear calc(var(--from) * var(--run)),
+    transform calc(var(--share) * var(--run)) linear calc(var(--from) * var(--run));
+}
+
+.invitation:focus-visible .invitation-star {
+  opacity: 1;
+  transform: scale(1);
+  transition-delay: calc(var(--at) * var(--run));
+}
+
+.invitation:focus-visible .invitation-title,
+.invitation:has([data-pulled="true"]) .invitation-title {
+  text-decoration-color: currentColor;
+}
+
+@media (hover: hover) {
+  .invitation:hover .invitation-light {
+    opacity: 1;
+    transform: scaleX(1);
+    transition:
+      opacity 60ms linear calc(var(--from) * var(--run)),
+      transform calc(var(--share) * var(--run)) linear calc(var(--from) * var(--run));
+  }
+
+  .invitation:hover .invitation-star {
+    opacity: 1;
+    transform: scale(1);
+    transition-delay: calc(var(--at) * var(--run));
+  }
+
+  .invitation:hover .invitation-place {
+    animation: none;
+  }
+
+  .invitation:hover .invitation-title {
+    text-decoration-color: currentColor;
+  }
+}

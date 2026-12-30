@@ -10,8 +10,11 @@ npm run build
 npm run start
 ```
 
-The site prerenders to static output apart from the contact route, which is dynamic by nature, and
-the two cached routes for the curriculum and channel statistics.
+The pages are made ahead of time, one per star, language and build, and refreshed once a day.
+`next.config.ts` picks the build from the user agent. The API routes run on Node.js.
+
+`www.elpideus.com` is redirected to `elpideus.com` by the application, so both names have to point at
+it.
 
 ## Hosting
 
@@ -29,9 +32,12 @@ specific APIs.
 
 ## Analytics
 
-`@vercel/analytics` is mounted in the root layout. Stars are counted as page views because
-`usePathRoute` writes the path through the history API and Next.js reports that to the router, so
-the numbers describe sections rather than one endless visit to `/`.
+`@vercel/analytics` is mounted in the root layout, by `src/components/seo/Visits.tsx`. Stars are
+counted as page views because `usePathRoute` writes the path through the history API and Next.js
+reports that to the router, so the numbers describe sections rather than one endless visit to `/`.
+
+The pages of "Your star" are counted together, whatever the star. The star somebody was shown
+gives away roughly when they were born, so its name is never reported.
 
 Speed Insights is a separate switch in the Vercel dashboard and is not wired yet. Turn it on there
 first, then add `@vercel/speed-insights`: field Core Web Vitals are a ranking input, and the map

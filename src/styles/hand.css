@@ -1,0 +1,951 @@
+/*
+ * The phone and tablet build: composition, light and the two edges. The lengths it is
+ * built from are in `hand-lengths.css`.
+ */
+
+/* ---------------------------------------------------------- the page --- */
+
+/* The page itself scrolls, so the browser can put its bars away and the thumb is never argued with. */
+html:has(.hand),
+html:has(.hand) body {
+  height: auto;
+  overflow: visible;
+}
+
+html:has(.hand) {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Nothing scrolls behind the eclipse, the map, the ending or a visitor's own star. */
+html:has([data-opening]:not([data-opening="open"]) .hand),
+html:has(.hand[data-map="true"]),
+html:has([data-aside="true"] .hand) {
+  overflow: hidden;
+}
+
+.hand {
+  position: relative;
+  min-height: 100svh;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hand :is(a, button) {
+  touch-action: manipulation;
+}
+
+.hand :is(a, button):active {
+  opacity: 0.62;
+}
+
+/* As tall as the screen ever gets, so the canvas is never resized by a bar. */
+.hand-sky {
+  position: fixed;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100lvh;
+  contain: layout;
+  pointer-events: none;
+}
+
+/* Where the star should be, as a real element, because only the browser can work it out. */
+.hand-measure {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100svh;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.hand-measure > i {
+  position: absolute;
+  top: var(--hand-star-y);
+  left: var(--hand-star-x);
+}
+
+/* ------------------------------------------------------------- scenes --- */
+
+.hand-flow {
+  position: relative;
+  z-index: 2;
+}
+
+/* A project is on the page in its place. It keeps its layout, and so its measurements. */
+.hand-column[data-parked="true"] {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.hand-column {
+  position: relative;
+}
+
+.hand-scene {
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  padding: var(--hand-top) var(--hand-right) 6.5rem var(--hand-words);
+}
+
+.hand-scene[data-scene="sirius"] {
+  padding-top: var(--hand-name-top);
+}
+
+/* Its projects circle it, and one of them can stand right behind the letters. */
+.hand-scene[data-scene="betelgeuse"] {
+  --at-title: 0.72;
+}
+
+/* Open sky between two scenes. The flight happens here, under the finger. */
+.hand-scene + .hand-scene {
+  margin-top: 45svh;
+}
+
+.hand-scene > * {
+  max-width: 46rem;
+}
+
+/*
+ * The dark the words stand on. It belongs to the scene and scrolls with it, starts
+ * at the limb of the star and ends in open sky, so it has no edge anywhere.
+ */
+.hand-scene::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  max-width: none;
+  background: linear-gradient(
+    to bottom,
+    transparent calc(var(--hand-top) - 5rem),
+    rgb(4 4 4 / 0.18) calc(var(--hand-top) - 2.5rem),
+    rgb(4 4 4 / var(--at-title, 0.52)) var(--hand-top),
+    rgb(4 4 4 / 0.76) calc(var(--hand-top) + 4rem),
+    rgb(4 4 4 / 0.82) calc(var(--hand-top) + 8rem),
+    rgb(4 4 4 / 0.84) calc(var(--hand-top) + 13rem),
+    rgb(4 4 4 / 0.84) calc(100% - 7.5rem),
+    rgb(4 4 4 / 0.4) calc(100% - 3rem),
+    transparent
+  );
+  content: "";
+  opacity: 0;
+  transition: opacity 320ms linear;
+}
+
+/* Quick, and before there is anything to read: the words below wait for it. */
+.hand-scene[data-dim="true"]::before {
+  opacity: 1;
+  transition: opacity 280ms ease-out;
+}
+
+/*
+ * Once the lens is stopped down the stars are dark in a colour of their own, and what is
+ * laid over them only has to calm them. It gives way slowly: the camera has to be first.
+ */
+.hand[data-stopped="true"]:not([data-words="dark"]) .hand-scene[data-dim="true"]::before {
+  opacity: 0.56;
+  transition: opacity 620ms linear;
+}
+
+/* On its side nothing has to be let through at the top, so the dark can stand still. */
+.hand-scrim {
+  display: none;
+}
+
+.hand-words {
+  --after: 160ms;
+
+  opacity: 0;
+  transition: opacity 260ms linear;
+}
+
+.hand-scene:not([data-lit="true"]) .hand-words {
+  pointer-events: none;
+}
+
+.hand-scene[data-lit="true"] .hand-words {
+  opacity: 1;
+  transition: opacity 900ms var(--ease-expose) var(--after);
+}
+
+.hand-caption {
+  --after: 300ms;
+}
+
+.hand-body {
+  --after: 420ms;
+}
+
+/* A jump, the map, the ending: no words anywhere, whatever the scroll says. */
+.hand[data-words="dark"] .hand-scene .hand-words {
+  opacity: 0;
+  transition: opacity 260ms linear;
+}
+
+.hand[data-words="dark"] .hand-scene::before {
+  opacity: 0;
+  transition: opacity 320ms linear;
+}
+
+.hand[data-words="dark"] .hand-flow {
+  pointer-events: none;
+}
+
+/*
+ * Behind the eclipse nothing has been exposed yet. The name is left out: it takes
+ * over from the opening and has to be there whole in the frame the opening leaves.
+ */
+[data-opening]:not([data-opening="open"]) .hand :is(.hand-words:not(.hand-name), .origin-place) {
+  opacity: 0;
+}
+
+.hand .origin-place {
+  transition: opacity 900ms var(--ease-expose) 120ms;
+}
+
+html [data-opening]:not([data-opening="open"]) .hand .hand-scrim,
+[data-opening]:not([data-opening="open"]) .hand .hand-scene::before {
+  opacity: 0;
+}
+
+.hand-scene[data-lit="true"] .hand-lean {
+  will-change: transform;
+}
+
+.hand-title {
+  font-size: var(--hand-title);
+  hyphens: none;
+}
+
+.hand-scene[data-project] .hand-title {
+  font-size: var(--hand-project);
+}
+
+.hand h1.hand-name {
+  font-size: var(--hand-name);
+}
+
+.hand .origin-role {
+  margin-top: var(--hand-role-gap);
+}
+
+.hand-caption {
+  margin-top: 1rem;
+}
+
+.hand-body {
+  margin-top: 2.25rem;
+  /* The only container of this name. See `ProjectDetail.tsx`. */
+  container: hand / inline-size;
+}
+
+/* Taller to the thumb and not to the eye: padding on a word in a line does not move the line. */
+.hand .link-inline {
+  padding-block: 0.3125rem;
+}
+
+/* A word inside a line of text that has to be as easy to hit as a button. */
+:is(.hand-word, .hand .origin-yours) {
+  position: relative;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+:is(.hand-word, .hand .origin-yours)::after {
+  position: absolute;
+  inset: -0.75rem -0.625rem;
+  content: "";
+}
+
+/* ---------------------------------------------------- the first scene --- */
+
+.hand-scene[data-scene="sirius"] .hand-body {
+  margin-top: 0.75rem;
+}
+
+.hand .origin-body {
+  row-gap: 0.5rem;
+}
+
+/* The bottom line says both of these already, a thumb's width away. */
+.hand .origin-actions {
+  display: none;
+}
+
+.hand .origin-light {
+  margin-top: 0.75rem;
+}
+
+/*
+ * It turns up once a phone has kept quiet, by when the visitor may be reading further
+ * down. So it stands in the space under the scene and takes no room of its own.
+ */
+.hand-scene[data-scene="sirius"] .hand-body {
+  position: relative;
+}
+
+.hand-tilt {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  min-height: 44px;
+}
+
+.hand-tilt > span {
+  background-size: 100% 1px;
+}
+
+@media (min-width: 700px) and (min-height: 521px) {
+  .hand .origin-body {
+    row-gap: 1.75rem;
+  }
+
+  .hand .origin-actions {
+    display: flex;
+  }
+
+  .hand .origin-light {
+    margin-top: 0;
+  }
+}
+
+/* ----------------------------------------------------- the filmography --- */
+
+.hand-works {
+  display: grid;
+  gap: 2.75rem;
+}
+
+.hand-work {
+  display: block;
+  color: var(--color-ink);
+}
+
+.hand .hand-work:active {
+  opacity: 1;
+}
+
+.hand-still {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  margin-right: calc(var(--hand-bleed-right) * -1);
+  margin-left: calc(var(--hand-bleed-left) * -1);
+  /* The picture runs out of light under its title instead of ending in an edge. */
+  -webkit-mask-image: linear-gradient(#000 48%, rgb(0 0 0 / 0.3) 74%, transparent 89%);
+  mask-image: linear-gradient(#000 48%, rgb(0 0 0 / 0.3) 74%, transparent 89%);
+}
+
+/* Screenshots are mostly white. This keeps the title the brightest thing. */
+.hand-still::after {
+  position: absolute;
+  inset: 0;
+  background: rgb(4 4 4 / 0.24);
+  content: "";
+  transition: opacity 420ms var(--ease-expose);
+}
+
+/* A part of a picture, large enough to be read. `legible.ts` says which. */
+.hand [data-part] img {
+  transform: scale(var(--part-scale)) translate(var(--part-x), var(--part-y));
+  transform-origin: 0 0;
+}
+
+/* The first picture of a project spans a tablet, and can be read whole there. */
+@container hand (min-width: 40rem) {
+  .hand-scene[data-project] li:first-child > figure > .picture[data-part] img {
+    transform: none;
+  }
+}
+
+.hand-work:active .hand-still::after {
+  opacity: 0;
+  transition-duration: 60ms;
+}
+
+.hand-work-name {
+  position: relative;
+  display: block;
+  margin-left: -0.05em;
+  font-size: min(2.5rem, calc(var(--hand-measure) / 5.9));
+  font-stretch: 122%;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+.hand-still + .hand-work-name {
+  margin-top: -1.75rem;
+}
+
+.hand-work-line {
+  display: block;
+  margin-top: 0.375rem;
+  color: var(--color-muted);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* Room for two abreast, and a gutter between them that no picture runs into. */
+@container hand (min-width: 40rem) {
+  .hand-works {
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+    gap: 3.5rem 2rem;
+  }
+
+  .hand-still {
+    margin-inline: 0;
+  }
+
+  .hand-work-name {
+    font-size: 2.25rem;
+  }
+}
+
+/* Its words lie where the bottom line has its own, and those may not show through. */
+.hand .viewer::backdrop {
+  background: rgb(4 4 4);
+}
+
+/* "Next" is a short word, and a thumb is not. */
+.hand .viewer-caption .link {
+  min-width: 44px;
+  justify-content: center;
+}
+
+/* ------------------------------------------------------------ contact --- */
+
+/* Kept clear of the top edge and of the keyboard when the browser scrolls to it. */
+.hand .field {
+  scroll-margin-block: 7rem 6rem;
+}
+
+/* After the last scene: enough open sky for its star to be alone. The ending starts here. */
+.hand-ending {
+  height: 30svh;
+}
+
+/* -------------------------------------------------------------- shades --- */
+
+/* Lines of text go dark before they reach the edges, not under what is written there. */
+.hand-shade {
+  position: fixed;
+  z-index: 3;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: calc(env(safe-area-inset-top, 0px) + 7rem);
+  background: linear-gradient(
+    to bottom,
+    rgb(4 4 4) calc(env(safe-area-inset-top, 0px) + 2.5rem),
+    rgb(4 4 4 / 0.66) calc(env(safe-area-inset-top, 0px) + 4rem),
+    transparent
+  );
+  /* Until there are words up here it is only as dark as his name needs over a star. */
+  opacity: 0.62;
+  pointer-events: none;
+  transition: opacity 420ms linear;
+}
+
+.hand[data-under="true"] .hand-shade {
+  opacity: 1;
+}
+
+/* The same for the sound control, for the second it takes the line of words to go. */
+.hand-corner {
+  position: fixed;
+  z-index: 3;
+  right: 0;
+  bottom: 0;
+  width: 8rem;
+  height: 8rem;
+  background: radial-gradient(
+    circle at calc(100% - var(--edge) - env(safe-area-inset-right, 0px) - 13px)
+      calc(100% - var(--edge-y) - env(safe-area-inset-bottom, 0px) - 13px),
+    rgb(4 4 4 / 0.9) 1rem,
+    rgb(4 4 4 / 0.6) 2rem,
+    transparent 4rem
+  );
+  pointer-events: none;
+}
+
+/* ----------------------------------------------------------- the edges --- */
+
+.hand-frame {
+  position: relative;
+  z-index: 5;
+}
+
+.hand-top {
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  right: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.hand-segments {
+  display: flex;
+  height: 2px;
+  gap: 3px;
+}
+
+.hand-segments > i {
+  flex: 1;
+  background: color-mix(in srgb, var(--color-ink) 24%, transparent);
+}
+
+.hand-segments > i > b {
+  display: block;
+  height: 100%;
+  background: var(--star);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: background-color 900ms linear;
+}
+
+.hand-who {
+  position: relative;
+  display: flex;
+  height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.375rem var(--hand-right) 0 var(--hand-left);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* His name and "acum 2.000 de ani" share one line, so with larger text they grow only as far as it goes. */
+.hand-who .type-ui {
+  font-size: min(0.875rem, 3.6vw);
+  white-space: nowrap;
+}
+
+.hand-home {
+  display: flex;
+  height: 44px;
+  align-items: center;
+}
+
+/* Only what can be seen of the link takes a tap: its text makes way for the scene's. */
+.hand-mark,
+.hand-owner {
+  display: flex;
+  height: 44px;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.hand-mark {
+  padding: 0 0.625rem;
+  margin-left: -0.625rem;
+}
+
+.hand-owner,
+.hand-here {
+  transition:
+    opacity 260ms linear,
+    visibility 0s;
+}
+
+.hand-here {
+  position: absolute;
+  top: 0;
+  left: calc(18px + 0.625rem);
+  display: flex;
+  height: 44px;
+  min-width: 44px;
+  align-items: center;
+  padding-right: 1rem;
+  color: var(--color-ink);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: auto;
+  visibility: hidden;
+}
+
+.hand:not([data-map="true"])[data-past="true"] .hand-here {
+  opacity: 1;
+  visibility: visible;
+}
+
+.hand:not([data-map="true"])[data-past="true"] .hand-owner {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.hand-year {
+  white-space: nowrap;
+}
+
+.hand-year-light {
+  display: none;
+  color: #c4c0b9;
+}
+
+@media (min-width: 700px) {
+  .hand-year-light {
+    display: inline;
+  }
+}
+
+.hand-bottom {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 0 calc(var(--hand-right) + 44px) calc(var(--edge-y) - 9px + env(safe-area-inset-bottom, 0px))
+    var(--hand-left);
+  pointer-events: none;
+  transition:
+    opacity 320ms linear,
+    transform 520ms var(--ease-expose),
+    visibility 0s;
+}
+
+.hand-bottom::before {
+  position: absolute;
+  z-index: -1;
+  inset: -1.75rem 0 0;
+  /* No line of text may show through between the words, nor be dimmed well above them. */
+  background: linear-gradient(
+    to top,
+    rgb(4 4 4) calc(100% - 2rem),
+    rgb(4 4 4 / 0.76) calc(100% - 1.125rem),
+    transparent
+  );
+  content: "";
+  transition: opacity 420ms linear;
+}
+
+/* In open sky it would be a slab across the bottom, so most of it goes. */
+.hand[data-clear="true"] .hand-bottom::before {
+  opacity: 0.4;
+}
+
+/* It comes up from where it went, and only by enough to say so. */
+.hand[data-away="true"] .hand-bottom:not(:has(:focus-visible)),
+.hand[data-map="true"] .hand-bottom,
+.hand:has(.field:focus) .hand-bottom,
+body:has(.sound[data-open="true"]) :is(.hand-nav, .hand-map-ways) {
+  opacity: 0;
+  transform: translate3d(0, 6px, 0);
+  visibility: hidden;
+  transition:
+    opacity 260ms linear,
+    transform 260ms linear,
+    visibility 0s linear 260ms;
+}
+
+/* The level of the sound takes the place of the words, and needs the same dark behind it. */
+body:has(.sound[data-open="true"]) .hand[data-map="false"] .hand-bottom {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+}
+
+/*
+ * The sound control is the end of the same line, so it goes and comes back with it, and
+ * no word that is being read has to be dark for its sake. It stays for the map and the
+ * ending, while its level is being set, and for the keyboard.
+ */
+.sound,
+.hand-corner {
+  transition:
+    opacity 320ms linear,
+    visibility 0s;
+}
+
+.hand[data-away="true"]:not([data-map="true"]) .hand-corner,
+body:has([data-aside="false"] > .hand[data-away="true"]:not([data-map="true"]))
+  .sound:not([data-open="true"], :has(:focus-visible)) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 260ms linear,
+    visibility 0s linear 260ms;
+}
+
+/*
+ * Four words and the sound control on one line. On a narrow screen, or with larger text,
+ * they give way together, so that the last of them never gets under the ring beside it.
+ */
+.hand-nav,
+.hand-map-ways {
+  --line: 100vw;
+  --around: min(0.625rem, var(--line) * 0.024);
+
+  display: flex;
+  gap: min(0.375rem, var(--line) * 0.0125);
+  margin-left: calc(var(--around) * -1);
+}
+
+.hand-nav .link,
+.hand-map-ways .link {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0 var(--around);
+  font-size: min(1rem, var(--line) * 0.0444);
+  font-weight: 500;
+  pointer-events: auto;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* ------------------------------------------------------------- the map --- */
+
+/*
+ * The whole screen, so that a drag does not scroll the page behind the sky. Two
+ * fingers can still zoom it.
+ */
+.hand-map {
+  position: fixed;
+  z-index: 4;
+  inset: 0;
+  overscroll-behavior: contain;
+  touch-action: pinch-zoom;
+}
+
+.hand-map-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  min-width: 44px;
+  min-height: 48px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 0 0.625rem;
+  text-align: left;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+/* A name of one line and a half is all padding here, so its dark starts further out. */
+.hand .hand-map-name::before {
+  inset: -1.5rem -1.75rem;
+}
+
+.hand-map-name[data-side="left"] {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.hand-map-name:is([data-side="above"], [data-side="below"]) {
+  align-items: center;
+  text-align: center;
+}
+
+.hand-map-name > span {
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.hand-map-name > small {
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+/* Under the name of the site, in the sky that is empty above the last star. */
+.hand-map-languages {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 0.375rem + 44px);
+  left: var(--hand-left);
+}
+
+/* The last star is nearer to the top on the smallest phones. */
+@media (max-height: 599px) {
+  .hand-map-languages {
+    top: calc(env(safe-area-inset-top, 0px) + 0.375rem + 36px);
+  }
+}
+
+.hand-map-foot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 3rem calc(var(--hand-right) + 44px)
+    calc(var(--edge-y) - 9px + env(safe-area-inset-bottom, 0px)) var(--hand-left);
+  background: linear-gradient(to top, rgb(4 4 4 / 0.86), rgb(4 4 4 / 0.7) 60%, transparent);
+  /* It is only dark. A name that stands in it is still a name to be tapped. */
+  pointer-events: none;
+}
+
+/* Both are as wide as what they say, because the names keep clear of that and no more. */
+.hand-map-line,
+.hand-map-ways {
+  width: fit-content;
+}
+
+.hand-map-line {
+  max-width: 34ch;
+  margin-bottom: 0.25rem;
+}
+
+/* The lowest star would stand on it, and the names say the same without it. */
+@media (max-height: 659px) {
+  .hand-map-line {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------- on its side --- */
+
+@media (orientation: landscape) and (min-width: 560px) {
+  .hand-scene::before {
+    display: none;
+  }
+
+  .hand-scrim {
+    position: fixed;
+    z-index: 1;
+    inset: 0;
+    display: block;
+    background: linear-gradient(
+      to right,
+      transparent 40%,
+      rgb(4 4 4 / 0.12) 44%,
+      rgb(4 4 4 / 0.42) 48%,
+      rgb(4 4 4 / 0.7) 52%,
+      rgb(4 4 4 / 0.82) 58%,
+      rgb(4 4 4 / 0.86)
+    );
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 320ms linear;
+  }
+
+  .hand[data-lit="true"]:not([data-words="dark"]) .hand-scrim {
+    opacity: 1;
+    transition-duration: 900ms;
+  }
+
+  .hand-caption {
+    margin-top: 1rem;
+  }
+
+  /*
+   * The words run past on the other side, so this line has no reason to leave, and the
+   * sound control stands at the end of it and not on what is being read.
+   */
+  .hand-bottom {
+    right: 50vw;
+    padding-right: 0;
+  }
+
+  .hand-nav,
+  .hand-map-ways {
+    --line: 50vw;
+  }
+
+  body:has([data-aside="false"] > .hand) .sound {
+    --sound-inset-x: calc(50vw + 1.75rem - env(safe-area-inset-right, 0px));
+  }
+
+  body:has([data-aside="false"] > .hand) .sound.sound {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .hand-corner {
+    display: none;
+  }
+
+  .hand-bottom::before {
+    background: linear-gradient(
+      to top right,
+      rgb(4 4 4 / 0.72),
+      rgb(4 4 4 / 0.3) 30%,
+      transparent 60%
+    );
+  }
+
+  .hand[data-away="true"]:not([data-map="true"]) .hand-bottom {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+  }
+
+  /* There is no second row here, and room in the middle of the first. */
+  .hand-map-languages {
+    top: calc(env(safe-area-inset-top, 0px) + 0.375rem);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  /* Where a name is longer than the English one, it makes room for the name on its right. */
+  .hand-map-name:is([data-star="vega"]:lang(ro), [data-star="antares"]:is(:lang(it), :lang(ro))) {
+    translate: -1.6rem 0;
+  }
+
+  .hand-map-foot {
+    right: 40vw;
+    background: linear-gradient(to top right, rgb(4 4 4 / 0.8), transparent 70%);
+  }
+}
+
+/* The name of the site reaches almost to the middle of these. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 699px) {
+  .hand-map-languages {
+    left: calc(50% + 2rem);
+  }
+}
+
+/* The smallest phones on their side: half a screen is just wide enough for the line and the ring. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 639px) {
+  body:has([data-aside="false"] > .hand) .sound {
+    --sound-inset-x: calc(50vw + 0.5rem - env(safe-area-inset-right, 0px));
+  }
+}
+
+/*
+ * A tap leaves a hover behind on what it touched, and some phones claim to have a pointer.
+ * Nobody points at anything in this build, so pictures and covers stay as they are at rest.
+ */
+.hand .picture:hover:not(:focus-visible) img {
+  filter: brightness(0.82);
+}
+
+.hand .picture[data-light="true"]:hover:not(:focus-visible) img {
+  filter: brightness(0.74);
+}
+
+.hand .player-start:hover:not(:focus-visible) img {
+  filter: saturate(0.45) brightness(0.56);
+}
+
+/* A phone on its side has its titles where the shade would still be dark. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 520px) {
+  /* The row that opens the ending is nearly as tall as this screen, and has to be seen whole. */
+  .hand-scene[data-scene="canopus"] {
+    padding-bottom: 3.25rem;
+  }
+
+  .hand-shade {
+    height: calc(env(safe-area-inset-top, 0px) + 4rem);
+    background: linear-gradient(
+      to bottom,
+      rgb(4 4 4) calc(env(safe-area-inset-top, 0px) + 2.25rem),
+      rgb(4 4 4 / 0.6) calc(env(safe-area-inset-top, 0px) + 3rem),
+      transparent
+    );
+  }
+}

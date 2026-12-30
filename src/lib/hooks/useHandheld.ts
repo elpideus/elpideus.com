@@ -13,17 +13,19 @@
 import { useEffect, useState } from "react";
 
 /**
- * Longest short edge, in CSS pixels, that still counts as a handheld. Set above
- * every phone and through the tablet range on purpose: the desktop build is
- * flown with hover and drag, so a screen with no pointer to hover with is
- * better served by the deck however large it is.
+ * No pointer to hover with, and a short edge of at most 1100 CSS pixels. Set above every
+ * phone and through the tablet range on purpose: the desktop build is flown with hover
+ * and drag, so a screen without either is better served by the phone build however large
+ * it is.
  */
-const SHORT_EDGE_MAX = 1100;
+const HANDHELD = "(pointer: coarse) and (max-width: 1100px), (pointer: coarse) and (max-height: 1100px)";
 
-function looksHandheld(): boolean {
-  if (!window.matchMedia("(pointer: coarse)").matches) return false;
-  return Math.min(window.innerWidth, window.innerHeight) <= SHORT_EDGE_MAX;
-}
+/**
+ * The same question for an element that is on screen before React is. An iPad says that it
+ * is a Mac, and whatever is laid out for one would jump when the client finds out. This runs
+ * as the first child of the element, while the page is still being read.
+ */
+export const MARK_HANDHELD = `if(matchMedia("${HANDHELD}").matches)document.currentScript.parentElement.dataset.build="handheld"`;
 
 export function useHandheld(fromUserAgent: boolean): boolean {
   const [handheld, setHandheld] = useState(fromUserAgent);
@@ -31,17 +33,13 @@ export function useHandheld(fromUserAgent: boolean): boolean {
   useEffect(() => {
     if (fromUserAgent) return;
 
-    // Reading the viewport is only possible in the browser, so the first paint
-    // has to happen before the answer is known.
-    const evaluate = () => setHandheld(looksHandheld());
+    // Only the browser can say, so the first paint has to happen before the answer is known.
+    const query = window.matchMedia(HANDHELD);
+    const evaluate = () => setHandheld(query.matches);
     evaluate();
 
-    window.addEventListener("resize", evaluate);
-    window.addEventListener("orientationchange", evaluate);
-    return () => {
-      window.removeEventListener("resize", evaluate);
-      window.removeEventListener("orientationchange", evaluate);
-    };
+    query.addEventListener("change", evaluate);
+    return () => query.removeEventListener("change", evaluate);
   }, [fromUserAgent]);
 
   return handheld;

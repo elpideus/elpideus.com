@@ -16,6 +16,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { duckFor } from "@/lib/audio/media";
+
 /** Raw player states as the IFrame API reports them. */
 export enum YTPlayerState {
   UNSTARTED = -1,
@@ -129,8 +131,6 @@ const QUALITY_LADDER = [
   "tiny",
 ] as const;
 
-export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
-
 function readStoredNumber(key: string, fallback: number): number {
   if (typeof window === "undefined") return fallback;
   const raw = window.localStorage.getItem(key);
@@ -238,6 +238,13 @@ export function useYouTubePlayer(
   const [state, setState] = useState<YouTubePlayerState>(INITIAL_STATE);
   const playerRef = useRef<YTPlayer | null>(null);
   const captionsWantedRef = useRef(false);
+
+  // The site's own music steps back while a video is talking.
+  const audible = state.playing && !state.muted && state.volume > 0;
+  useEffect(() => {
+    duckFor(videoId, audible);
+    return () => duckFor(videoId, false);
+  }, [audible, videoId]);
 
   useEffect(() => {
     const container = containerRef.current;

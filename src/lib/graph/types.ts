@@ -21,6 +21,8 @@ export enum StarId {
   Canopus = "canopus",
 
   // Depth two: project satellites of Betelgeuse.
+  Bellatrix = "bellatrix",
+  Saiph = "saiph",
   Alnitak = "alnitak",
   Alnilam = "alnilam",
   Mintaka = "mintaka",
@@ -49,13 +51,6 @@ export enum StarClass {
   Dormant = "dormant",
   /** Project satellite. */
   Satellite = "satellite",
-}
-
-/** Runtime interaction state of a single star, used by the renderer. */
-export enum StarPhase {
-  Idle = "idle",
-  Hovered = "hovered",
-  Focused = "focused",
 }
 
 /** Why a link exists between two stars. Drives its rendered weight. */
@@ -88,12 +83,6 @@ export type Vec3 = readonly [x: number, y: number, z: number];
 /** A node of the map. */
 export interface StarNode {
   readonly id: StarId;
-  /** Proper name of the real star, e.g. "Betelgeuse". */
-  readonly star: string;
-  /** Section title, e.g. "Projects". Rendered as "star - section". */
-  readonly section: string;
-  /** One line shown in the hover tooltip. */
-  readonly tagline: string;
   readonly depth: StarDepth;
   readonly kind: StarClass;
   readonly panel: PanelKind;
@@ -113,9 +102,4 @@ export interface StarLink {
   readonly from: StarId;
   readonly to: StarId;
   readonly kind: LinkKind;
-}
-
-/** Full display label of a star: "Betelgeuse - Projects". */
-export function starLabel(node: StarNode): string {
-  return `${node.star} - ${node.section}`;
 }

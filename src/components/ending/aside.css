@@ -1,0 +1,67 @@
+/*
+ * The site while the ending or a visitor's own star has the screen: dark, and gone
+ * for the pointer and the keyboard as well. Works on both builds, for anything that
+ * is marked `data-interface`, so neither has to know about it.
+ */
+[data-aside="true"] [data-interface] {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 900ms linear,
+    visibility 0s linear 900ms;
+}
+
+/*
+ * The phone build scrolls its words as a page, so they are not part of its interface.
+ * The names on its map set their own visibility every frame, hence the last word here.
+ */
+[data-aside] :is(.hand-flow, .hand-scrim) {
+  transition: opacity 900ms var(--ease-expose);
+}
+
+[data-aside="true"] :is(.hand-flow, .hand-scrim) {
+  opacity: 0;
+  transition: opacity 320ms linear;
+}
+
+[data-aside="true"] .hand-map {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+/*
+ * The opening leaves its words to the first scene when that scene is there to take
+ * them. Behind a visitor's star it is there but not in view, so they have to go.
+ */
+.opening:has(~ [data-aside="true"])[data-phase="breaking"] .opening-words {
+  opacity: 0;
+  transition-duration: 220ms;
+  transition-delay: 80ms;
+}
+
+/* The way out of either of them, in the corner the map's own button had. */
+.aside-leave {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--edge-y) - 13px + env(safe-area-inset-top, 0px));
+  right: calc(var(--edge) - 20px + env(safe-area-inset-right, 0px));
+  min-height: 44px;
+  padding: 0 20px;
+  background: radial-gradient(closest-side, rgb(4 4 4 / 0.8), rgb(4 4 4 / 0.62) 60%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 700ms linear;
+}
+
+.aside-leave[data-lit="true"] {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 320ms var(--ease-expose);
+}
+
+/* Nobody asked for it: it is there to be known about, and comes up slowly and not all the way. */
+.aside-leave[data-lit="offered"] {
+  opacity: 0.72;
+  pointer-events: auto;
+  transition: opacity 1400ms linear;
+}

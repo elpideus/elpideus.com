@@ -1,61 +1,63 @@
 "use client";
 
-/** Sirius: the landing panel. Identity first, everything else later. */
+/**
+ * The first scene: a poster and a curriculum in one frame.
+ *
+ * This is everything under the name. Each build sets the name itself, because there it
+ * takes over from the opening and has to land on the same pixels.
+ */
 
-import { ActionButton, ActionLink, ActionTone, Eyebrow, Hairline, Prose } from "@/components/ui/primitives";
-import { DownloadIcon, SendIcon } from "@/components/ui/Icon";
-import { PROFILE, ageAt, yearsCoding } from "@/lib/content/profile";
-import { SocialRow } from "@/components/ui/SocialLinks";
+import { useCopy } from "@/components/language/LanguageProvider";
+import { ButtonLink, InlineLink, StarButton, StarLink } from "@/components/ui/primitives";
+import { followed } from "@/components/your-star/Portfolio";
+import { askBirthYear } from "@/components/your-star/view";
+import { starByRef } from "@/lib/graph/nodes";
 import { StarId } from "@/lib/graph/types";
-import { TravelIntent, useJourney } from "@/lib/state/journey";
+import { useToday } from "@/lib/hooks/useToday";
+import { curriculumPath, yourStarPath } from "@/lib/seo/routes";
 
-/** Default legend, written for a mouse. The handheld deck passes its own. */
-const POINTER_HINT = "Scroll to travel · drag to look around · click any star";
-
-export function OriginSection({ hint = POINTER_HINT }: { hint?: string }) {
-  const age = ageAt();
-  const years = yearsCoding();
-  const focusStar = useJourney((state) => state.focusStar);
-
+function LeadingProjects() {
+  const { leadingProjects, origin } = useCopy();
   return (
-    <div className="space-y-5">
-      <div className="space-y-1.5">
-        <Eyebrow>{PROFILE.location}</Eyebrow>
-        <h1 className="font-display text-[34px] leading-[1.05] tracking-tight text-frost">
-          {PROFILE.name}
-        </h1>
-        <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-signal">
-          {PROFILE.role}
+    <ul aria-label={origin.projects}>
+      {leadingProjects.map((project) => {
+        const star = starByRef(project.slug);
+        if (!star) return null;
+        return (
+          <li key={project.slug}>
+            <StarLink to={star.id} className="link origin-project">
+              <span>{project.name}</span>
+              <small>{project.brief}</small>
+            </StarLink>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function OriginBody() {
+  const { language, light, origin, profile, yourStar } = useCopy();
+  const today = useToday();
+  return (
+    <div className="@container">
+      <div className="origin-body exposes">
+        <p className="origin-pitch">{profile.pitch}</p>
+        <LeadingProjects />
+        <div className="origin-actions">
+          <ButtonLink href={curriculumPath(language)} download>
+            {origin.curriculum}
+          </ButtonLink>
+          <StarButton to={StarId.Canopus}>{origin.contact}</StarButton>
+        </div>
+        {/* A second thought, and the only one on this screen that is about the visitor. */}
+        <p className="origin-light">
+          {light.caption(StarId.Sirius, today)}{" "}
+          <InlineLink href={yourStarPath(language)} onClick={followed(askBirthYear)} className="origin-yours">
+            {yourStar.findYours}
+          </InlineLink>
         </p>
       </div>
-
-      <Hairline />
-
-      <Prose>
-        <p>{PROFILE.lede}</p>
-        <p>
-          {age} years old, {years} of them spent writing code. Based in Ostuni, the white city of
-          Puglia, and working remotely with people anywhere.
-        </p>
-      </Prose>
-
-      <div className="flex flex-wrap gap-2">
-        <ActionLink href="/api/cv" tone={ActionTone.Primary} external={false} download>
-          <DownloadIcon size={13} />
-          Curriculum
-        </ActionLink>
-        <ActionButton onClick={() => focusStar(StarId.Canopus, TravelIntent.Pointer)}>
-          <SendIcon size={13} />
-          Contact
-        </ActionButton>
-      </div>
-
-      <div>
-        <Eyebrow className="mb-2">Elsewhere</Eyebrow>
-        <SocialRow />
-      </div>
-
-      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-dim">{hint}</p>
     </div>
   );
 }

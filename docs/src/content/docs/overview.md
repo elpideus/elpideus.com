@@ -13,21 +13,21 @@ constellation; scrolling travels along that constellation.
 
 - **Depth one stars** are the sections: Origin, About, Trajectory, Projects, Studio, Toolkit,
   Passions, Journal and Contact. Scrolling only ever walks these.
-- **Depth two stars** are satellites. Today they are the six projects orbiting Betelgeuse. They are
+- **Depth two stars** are satellites. Today they are the eight projects around Betelgeuse. They are
   reachable by clicking the star, or by picking the project from its parent panel.
-- **The contact star, Canopus, twinkles harder** than the rest so the eye finds it without a call
-  to action shouting from a corner.
-- **The journal star, Proxima Centauri, is dormant**: dimmer and cooler, because the blog is not
-  written yet. Nothing in the code assumes it will stay that way.
+- **Around the map** there is [an opening](/architecture/opening/), optional
+  [sound](/architecture/sound/), [an ending](/architecture/ending/) and
+  [Your star](/architecture/your-star/).
 
 ## Stack
 
 | Concern | Choice |
 | --- | --- |
 | Framework | Next.js App Router with React 19 |
-| 3D | three.js through React Three Fiber, with drei and postprocessing |
+| 3D | three.js, driven directly |
 | State | Zustand for intent, plain modules for per frame data |
 | Styling | Tailwind CSS v4 with design tokens in `globals.css` |
+| Sound | Web Audio |
 | Documents | `@react-pdf/renderer` for the curriculum |
 | Docs | Astro Starlight, in `docs/` |
 
@@ -37,8 +37,8 @@ constellation; scrolling travels along that constellation.
    a separate, differently shaped build in `src/components/mobile`, described in
    [the handheld build](/architecture/handheld/). They share content, graph and state, and nothing
    else, so neither has to compromise for the other.
-2. **Dark only.** There is one palette and it is cold, so the light in the scene reads as light.
-3. **English only for now.** Everything readable lives in `src/lib/content`, so a translation
-   layer later is a data change rather than a rewrite.
+2. **Dark only.** Black and a warm white; the one accent is the colour of the star in focus.
+3. **Three languages.** English, Italian and Romanian, each with its own addresses, changed on the
+   spot without loading the sky again. See [Languages](/content/languages/).
 4. **Silent degradation.** Live data such as channel statistics falls back to static values and
    reports failures to the console, never to the visitor.

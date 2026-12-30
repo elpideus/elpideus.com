@@ -1,6 +1,10 @@
 import type { MetadataRoute } from "next";
 
 import { SITE } from "@/lib/content/links";
+import { pagesIn } from "@/lib/content/server";
+import { StarId } from "@/lib/graph/types";
+import { DEFAULT_LANGUAGE } from "@/lib/i18n/language";
+import { starPageCopy } from "@/lib/seo/pages";
 
 /**
  * Installability is not the point here: the manifest exists so the name, the
@@ -9,17 +13,15 @@ import { SITE } from "@/lib/content/links";
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: SITE.title,
-    short_name: "elpideus",
-    description: SITE.description,
+    name: starPageCopy(StarId.Sirius, DEFAULT_LANGUAGE).title,
+    short_name: SITE.name,
+    description: pagesIn(DEFAULT_LANGUAGE).site,
+    lang: DEFAULT_LANGUAGE,
     start_url: "/",
     display: "standalone",
-    background_color: "#03040a",
-    theme_color: "#03040a",
-    lang: "en",
+    background_color: "#040404",
+    theme_color: "#040404",
     categories: ["portfolio", "developer", "design"],
-    icons: [
-      { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
-    ],
+    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
   };
 }

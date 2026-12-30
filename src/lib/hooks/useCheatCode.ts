@@ -12,15 +12,11 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
+import { spokenLanguage } from "@/lib/i18n/language";
+import { lostPath } from "@/lib/seo/routes";
+
 /** The keys that open the black hole, in order. */
 const CHEAT_CODE = "404BH";
-
-/**
- * A path with no route, so Next serves `app/not-found.tsx`: the black hole
- * lives there rather than at a page of its own, and a visitor who types the
- * code lands on the same 404 a wrong coordinate would give them.
- */
-const LOST_PATH = "/404bh";
 
 /** Keys pressed while typing into a field belong to the field, not the map. */
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -46,7 +42,7 @@ export function useCheatCode(): void {
       if (typed !== CHEAT_CODE) return;
 
       typed = "";
-      router.push(LOST_PATH);
+      router.push(lostPath(spokenLanguage()));
     };
 
     window.addEventListener("keydown", onKeyDown);

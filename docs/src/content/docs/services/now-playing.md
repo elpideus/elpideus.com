@@ -16,32 +16,41 @@ profile README rather than the site itself.
 The README pairs the two palettes with a `<picture>` element so each GitHub theme gets its own, and
 wraps the card in a link to `?open`.
 
+:::caution[Not on the profile at the moment]
+On 29 December 2026 Last.fm answered `user.getRecentTracks` with error 33, "Pro Required", for this
+site's key. Without a Pro subscription on the account that owns the key, the route can only draw its
+quiet state, so the card was taken off the README until it has a source that answers.
+:::
+
 ## Why Last.fm
 
 Since February 2026 Spotify only serves Development Mode apps whose owner has Premium, and
 extended access is reserved for organisations. Spotify scrobbles to Last.fm, and Last.fm's
 `user.getRecentTracks` answers with the latest track and a "now playing" flag. It does not report
-the playback position, so the card shows a spinning record and a moving equalizer instead of a
+the playback position, so the card shows a bead of light going round a record instead of a
 progress bar.
 
 ## States
 
-1. **Playing**: the record slides out and spins, the equalizer moves, the label reads
-   `NOW PLAYING`.
-2. **Recent**: nothing is playing; the last scrobble is shown with its age, the record parked.
-3. **Off air**: no credentials, no history or Last.fm is down. This is the fallback for every
+1. **Playing**: the record slides out from behind the cover and a bead of light goes round its rim.
+   The label reads "Playing now".
+2. **Recent**: nothing is playing; the last scrobble is shown with its age and the bead rests.
+3. **Quiet**: no credentials, no history or Last.fm refuses. This is the fallback for every
    failure, logged to the server console and never shown as an error.
+
+The record is the eclipse from the site's opening: a black disc with light along its rim. The card
+has no frame and uses GitHub's own font stack, so it sits on the page the way text does.
 
 Last.fm now and then answers with error 8, "operation failed", even when nothing is down, and a
 second request usually goes through. Error 8 and error 16, its temporary error, get one retry
-inside the same four second budget before the card falls back to off air.
+inside the same four second budget before the card falls back to quiet.
 
 ## Artwork
 
 An SVG shown through `<img>` cannot load anything, so the cover is fetched on the server and
 inlined as a data URI. Last.fm's own artwork comes first; when a scrobble only has Last.fm's
 placeholder star, Deezer's keyless search fills in. Cover fetches are cached for a day. Without any
-cover, the card draws its own.
+cover, the record stands alone.
 
 ## Caching
 

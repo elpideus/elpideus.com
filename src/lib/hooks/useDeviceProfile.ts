@@ -1,27 +1,32 @@
 "use client";
 
 /**
- * Coarse capability detection used to pick a rendering tier.
+ * What can be known about a device before anything is drawn.
  *
- * Deliberately simple: a rough device memory and core count read plus the
- * reduced motion preference. This site targets desktop, so the goal is only to
- * avoid melting weak laptops, not to build a full benchmark.
+ * Only a starting point. Core counts and memory say little about a GPU, so the
+ * map does not choose its resolution from this: it measures its own frames (see
+ * `lib/three/governor.ts`). The 404 scene, which is one heavy shader and has no
+ * such loop, still takes its tier from here.
  */
 
 import { useEffect, useState } from "react";
 
-import { EffectTier } from "@/components/canvas/Effects";
+/** Quality tiers for scenes that do not measure themselves. */
+export enum EffectTier {
+  /** Full stack of effects. */
+  Rich = "rich",
+  /** Bloom only, smaller kernel. */
+  Lean = "lean",
+}
 
 export interface DeviceProfile {
   readonly tier: EffectTier;
   readonly dpr: readonly [number, number];
-  readonly reducedMotion: boolean;
 }
 
 const DEFAULT_PROFILE: DeviceProfile = {
   tier: EffectTier.Rich,
-  dpr: [1.5, 2],
-  reducedMotion: false,
+  dpr: [1, 1.5],
 };
 
 interface NavigatorWithMemory extends Navigator {
@@ -32,21 +37,12 @@ export function useDeviceProfile(): DeviceProfile {
   const [profile, setProfile] = useState<DeviceProfile>(DEFAULT_PROFILE);
 
   useEffect(() => {
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const memory = (navigator as NavigatorWithMemory).deviceMemory ?? 8;
-    const cores = navigator.hardwareConcurrency ?? 8;
-
-    const weak = memory <= 4 || cores <= 4;
+    const weak = memory <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4;
     // Capabilities can only be read in the browser, and the first paint has to
     // happen before that is known, so this state update is the whole point.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setProfile({
-      tier: reducedMotion ? EffectTier.Off : weak ? EffectTier.Lean : EffectTier.Rich,
-      // The lower bound matters more than the upper one: on a plain 1x display
-      // it supersamples, which is what stops the starfield from shimmering.
-      dpr: weak ? [1, 1.25] : [1.5, 2],
-      reducedMotion,
-    });
+    if (weak) setProfile({ tier: EffectTier.Lean, dpr: [1, 1] });
   }, []);
 
   return profile;

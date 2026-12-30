@@ -9,7 +9,11 @@ npm run typecheck    # tsc --noEmit
 npm run lint         # eslint
 npm run docs:dev     # Starlight docs
 npm run docs:build   # docs production build
+node scripts/previews.mjs   # search and share pictures, from a running site
+node scripts/seo.mjs        # reads the site like a search engine, from a production build
 ```
+
+`previews.mjs` needs `playwright-core` and a Chromium with a GPU, and writes `public/previews`.
 
 ## Browser testing
 
@@ -20,17 +24,20 @@ agent-browser open http://localhost:3000
 agent-browser screenshot shot.png
 agent-browser snapshot                 # accessibility tree
 agent-browser console --level error
-agent-browser mouse wheel 300          # page forward one star
-agent-browser press ArrowUp            # page backward
-agent-browser eval "document.querySelector('article h2').textContent"
+agent-browser press Escape             # pass the opening without sound
+agent-browser press ArrowRight         # next scene
+agent-browser press ArrowLeft          # previous scene
 ```
+
+The site opens on the eclipse and waits. Wait for `.opening[data-ready="true"]` before pressing a
+key. A wheel reads the scene before it travels, so use the arrows to move.
 
 Test only when a change is genuinely visual or interactive. Typecheck and build cover the rest.
 
 ## Navigating the codebase
 
-A knowledge graph of `src/` already exists in `graphify-out/` (gitignored): 284 nodes, 660 edges,
-eleven communities, plus `GRAPH_REPORT.md` and an interactive `graph.html`.
+A knowledge graph of `src/` already exists in `graphify-out/` (gitignored). It may be stale:
+it was built before the site was rebuilt. It comes with `GRAPH_REPORT.md` and `graph.html`.
 
 ```bash
 graphify query "how does scrolling reach the camera?"   # answer from the existing graph

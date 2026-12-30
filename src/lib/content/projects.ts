@@ -1,16 +1,28 @@
-/** Project satellites hanging off Betelgeuse. */
+/**
+ * The projects: what can be checked about them. What they are for and how they work is
+ * told in each language's `projects.ts`, under the same slug.
+ *
+ * What a project is written in and how far along it is come from its public
+ * repository, last checked in December 2026.
+ */
 
-/** Lifecycle of a project, drives the badge shown on its panel. */
+/** Lifecycle of a project, for structured data. People read `standing` instead. */
 export enum ProjectStatus {
-  Active = "Active",
-  Shipped = "Shipped",
-  UnderNda = "Under NDA",
+  Active = "active",
+  Shipped = "shipped",
+  UnderNda = "under-nda",
 }
 
 /** What a project link points at. */
 export enum ProjectLinkKind {
-  Repository = "Repository",
-  Website = "Website",
+  Repository = "repository",
+  Website = "website",
+}
+
+/** What kind of thing it is, for search engines that show software differently from a site. */
+export enum ProjectKind {
+  Application = "application",
+  Website = "website",
 }
 
 export interface ProjectLink {
@@ -18,76 +30,177 @@ export interface ProjectLink {
   readonly href: string;
 }
 
-export interface ProjectMedia {
+interface MediaFacts {
   readonly src: string;
+  readonly width: number;
+  readonly height: number;
+  /** Drawn on white, or to stand on it. It is dimmed until someone looks at it. */
+  readonly light?: boolean;
+  /**
+   * The round piece of it that crosses in front of the star in the list of projects: its
+   * middle, and its width, as shares of the picture. One thing that can be read, not the
+   * whole window. The first picture with one is the one that is shown.
+   */
+  readonly crop?: { readonly x: number; readonly y: number; readonly width: number };
+  /** Stands for the project in the phone's list, where the picture is wide, instead of the one with a `crop`. */
+  readonly wide?: boolean;
+}
+
+export interface ProjectMedia extends MediaFacts {
   readonly alt: string;
 }
 
-export interface Project {
+export interface ProjectFacts {
   /** Matches `StarNode.ref` of its satellite star. */
-  readonly slug: string;
+  readonly slug: ProjectSlug;
   readonly name: string;
-  readonly period: string;
-  readonly summary: string;
-  readonly body: readonly string[];
+  readonly kind: ProjectKind;
   readonly status: ProjectStatus;
+  /** First and, once it is finished, last month: `2026-03`. */
+  readonly from: string;
+  readonly to?: string;
   readonly stack: readonly string[];
   readonly links: readonly ProjectLink[];
-  readonly media: readonly ProjectMedia[];
+  readonly media: readonly MediaFacts[];
   readonly client?: string;
 }
 
-export const PROJECTS: readonly Project[] = [
+export type ProjectSlug =
+  | "orither"
+  | "greenlit"
+  | "demido-studio"
+  | "lispizzicusi"
+  | "agrisense"
+  | "televault"
+  | "peakplay"
+  | "breakout-schematics";
+
+/** What a language says about a project. */
+export interface ProjectWords {
+  /** "November 2026 to now". */
+  readonly period: string;
+  readonly summary: string;
+  /** The summary again, short enough for the first scene. */
+  readonly brief: string;
+  readonly body: readonly string[];
+  /** How far along it is, in plain words. */
+  readonly standing: string;
+  /** The stack as a sentence. */
+  readonly madeWith: string;
+  /** What each picture shows, in the order of `media`. */
+  readonly pictures: readonly string[];
+}
+
+/** A project with its words. */
+export interface Project extends Omit<ProjectFacts, "media">, Omit<ProjectWords, "pictures"> {
+  readonly media: readonly ProjectMedia[];
+}
+
+export const PROJECT_FACTS: readonly ProjectFacts[] = [
+  {
+    slug: "orither",
+    name: "Orither",
+    kind: ProjectKind.Application,
+    from: "2026-11",
+    status: ProjectStatus.Active,
+    stack: ["Rust", "Tauri", "TypeScript", "React", "Kotlin", "Jetpack Compose"],
+    links: [
+      { kind: ProjectLinkKind.Website, href: "https://elpideus.github.io/orither/" },
+      { kind: ProjectLinkKind.Repository, href: "https://github.com/elpideus/orither" },
+    ],
+    media: [
+      {
+        src: "/media/orither/home-page.webp",
+        width: 2560,
+        height: 1600,
+        // The code that arrived on the phone, with a button to copy it.
+        crop: { x: 0.387, y: 0.49, width: 0.36 },
+      },
+      {
+        src: "/media/orither/photos.webp",
+        width: 2560,
+        height: 1600,
+      },
+      {
+        src: "/media/orither/set-up.webp",
+        width: 2560,
+        height: 1600,
+      },
+    ],
+  },
+  {
+    slug: "greenlit",
+    name: "Greenlit",
+    kind: ProjectKind.Application,
+    from: "2026-11",
+    status: ProjectStatus.Active,
+    stack: ["TypeScript", "React", "PostgreSQL", "MCP", "Docker", "Node", "Tailwind"],
+    links: [
+      { kind: ProjectLinkKind.Website, href: "https://elpideus.github.io/greenlit/" },
+      { kind: ProjectLinkKind.Repository, href: "https://github.com/elpideus/greenlit" },
+    ],
+    media: [
+      { src: "/media/greenlit/library.webp", width: 1600, height: 1000, wide: true },
+      {
+        src: "/media/greenlit/review.webp",
+        width: 1600,
+        height: 1000,
+        // The green light itself.
+        crop: { x: 0.866, y: 0.232, width: 0.275 },
+      },
+      { src: "/media/greenlit/editor.webp", width: 1600, height: 1000 },
+    ],
+  },
   {
     slug: "demido-studio",
     name: "Demido Studio",
-    period: "June 2026 - now",
-    summary: "An LLM harness that works as an agentic, multi purpose hub.",
-    body: [
-      "Demido Studio is a harness around large language models built as a general workspace rather than a chat window. It writes and reviews code, manages email and calendar events, analyses markets and keeps a knowledge graph of everything it touches.",
-      "The architecture is the interesting part: sub agents with their own skills and permissions, a graph explorer over structured sources, and a side by side view that keeps the human in the loop while work happens.",
-    ],
+    kind: ProjectKind.Application,
+    from: "2026-06",
     status: ProjectStatus.Active,
-    stack: ["TypeScript", "Agents", "Knowledge graphs", "Desktop UI"],
+    stack: ["Rust", "TypeScript", "React"],
     links: [{ kind: ProjectLinkKind.Repository, href: "https://github.com/elpideus/demido-studio" }],
     media: [
-      { src: "/media/demido-studio/main-page-home-page.jpeg", alt: "Demido Studio home page" },
-      { src: "/media/demido-studio/knowledge-graph-window.png", alt: "Knowledge graph window" },
-      { src: "/media/demido-studio/side-by-side-view-and-skill-system.png", alt: "Side by side view and skill system" },
-      { src: "/media/demido-studio/code-reviewer-sub-agent-working.png", alt: "Code reviewer sub agent at work" },
-      { src: "/media/demido-studio/market-analysis-window.png", alt: "Market analysis window" },
-      { src: "/media/demido-studio/model-browser-window.png", alt: "Model browser window" },
-      { src: "/media/demido-studio/sub-agents-edit-window.png", alt: "Sub agent editor" },
-      { src: "/media/demido-studio/full-window-json-graph-explorer-viewer.png", alt: "JSON graph explorer" },
-      { src: "/media/demido-studio/sources-details-panel-open.png", alt: "Source details panel" },
+      { src: "/media/demido-studio/main-page-home-page.jpeg", width: 1247, height: 823 },
+      {
+        src: "/media/demido-studio/knowledge-graph-window.png",
+        width: 1280,
+        height: 800,
+        // The graph is round already, a world of its own.
+        crop: { x: 0.393, y: 0.438, width: 0.372 },
+      },
+      { src: "/media/demido-studio/side-by-side-view-and-skill-system.png", width: 1280, height: 800 },
+      { src: "/media/demido-studio/code-reviewer-sub-agent-working.png", width: 1280, height: 800 },
+      { src: "/media/demido-studio/market-analysis-window.png", width: 1280, height: 800 },
+      { src: "/media/demido-studio/model-browser-window.png", width: 1280, height: 800 },
+      { src: "/media/demido-studio/sub-agents-edit-window.png", width: 1280, height: 800 },
+      { src: "/media/demido-studio/full-window-json-graph-explorer-viewer.png", width: 1280, height: 800 },
+      { src: "/media/demido-studio/sources-details-panel-open.png", width: 1280, height: 800 },
     ],
   },
   {
     slug: "lispizzicusi",
     name: "LiSpizzicusi.it",
-    period: "August 2026 - now",
-    summary: "A clean WordPress theme and plugin for the folk group I play tamburello in.",
-    body: [
-      "A custom theme paired with a purpose built plugin, written for a real group with real editorial needs rather than assembled from a page builder.",
-      "The source lives in a private repository because of licensing, but the site itself is public.",
-    ],
+    kind: ProjectKind.Website,
+    from: "2026-08",
     status: ProjectStatus.Active,
     stack: ["WordPress", "PHP", "SCSS"],
     links: [{ kind: ProjectLinkKind.Website, href: "https://lispizzicusi.it" }],
     media: [
-      { src: "/media/lispizzicusi/lispizzicusi.it-home-page.png", alt: "LiSpizzicusi.it home page" },
-      { src: "/media/lispizzicusi/lispizzicusi.it-logo.png", alt: "Li Spizzicusi logo" },
+      {
+        src: "/media/lispizzicusi/lispizzicusi.it-home-page.png",
+        width: 2020,
+        height: 1266,
+        // The headline: the music that makes people dance.
+        crop: { x: 0.403, y: 0.569, width: 0.54 },
+      },
+      { src: "/media/lispizzicusi/lispizzicusi.it-logo.png", width: 3096, height: 3096 },
     ],
   },
   {
     slug: "agrisense",
     name: "Agrisense",
-    period: "February 2026 - now",
-    summary: "An agricultural IoT platform, under NDA until release.",
-    body: [
-      "A web platform for agricultural IoT devices: farmers monitor and manage crops in real time, on connections that are often anything but reliable.",
-      "I own the stack end to end, from the API and database layer to the interface, with a strong bias towards clarity and stability in rural conditions.",
-    ],
+    kind: ProjectKind.Application,
+    from: "2026-02",
     status: ProjectStatus.UnderNda,
     stack: ["Next.js", "React", "Supabase", "PostgreSQL"],
     links: [],
@@ -97,53 +210,51 @@ export const PROJECTS: readonly Project[] = [
   {
     slug: "televault",
     name: "TeleVault",
-    period: "March 2026 - now",
-    summary: "Self hosted cloud storage on top of Telegram infrastructure.",
-    body: [
-      "TeleVault turns Telegram into a personal cloud vault: upload, download and organise files while Telegram servers carry the bytes.",
-      "It talks to MTProto directly, chunks large files and ships a web interface for browsing the contents.",
-    ],
+    kind: ProjectKind.Application,
+    from: "2026-03",
     status: ProjectStatus.Active,
-    stack: ["TypeScript", "MTProto", "Node.js"],
+    stack: ["TypeScript", "React", "Python", "FastAPI", "PostgreSQL", "MTProto", "Tailwind", "Nginx", "Docker"],
     links: [{ kind: ProjectLinkKind.Repository, href: "https://github.com/elpideus/TeleVault" }],
     media: [],
   },
   {
     slug: "peakplay",
     name: "PeakPlay",
-    period: "February 2026 - April 2026",
-    summary: "The top one hundred songs worldwide, refreshed every day.",
-    body: [
-      "PeakPlay surfaces what the planet is actually listening to, ranked from millions of streams and updated daily.",
-      "Open source, built with a deliberately small architecture and a lot of attention to load performance.",
-    ],
+    kind: ProjectKind.Website,
+    from: "2026-02",
+    to: "2026-04",
     status: ProjectStatus.Shipped,
-    stack: ["Next.js", "TypeScript", "Charts"],
-    links: [{ kind: ProjectLinkKind.Repository, href: "https://github.com/elpideus/peakplay" }],
+    stack: ["TypeScript", "React", "Tailwind", "Express", "Vercel"],
+    links: [
+      { kind: ProjectLinkKind.Website, href: "https://peakplay.vercel.app" },
+      { kind: ProjectLinkKind.Repository, href: "https://github.com/elpideus/peakplay" },
+    ],
     media: [
-      { src: "/media/peakplay/peakplay-og-image.png", alt: "PeakPlay cover" },
-      { src: "/media/peakplay/peakplay-logo.png", alt: "PeakPlay logo" },
+      {
+        src: "/media/peakplay/peakplay-og-image.png",
+        width: 1200,
+        height: 630,
+        light: true,
+        crop: { x: 0.53, y: 0.49, width: 1.02 },
+      },
+      { src: "/media/peakplay/peakplay-logo.png", width: 512, height: 512, light: true },
     ],
   },
   {
     slug: "breakout-schematics",
     name: "Breakout Schematics Indicator",
-    period: "March 2026 - May 2026",
-    summary: "A TradingView Pine Script indicator for high probability breakout patterns.",
-    body: [
-      "The indicator tracks a configurable consolidation session, locks reference levels at its close and then watches every candle for structured patterns with precise pip thresholds.",
-      "Each pattern family runs as an independent state machine, which keeps the logic readable and the signals honest across timeframes and instruments.",
-    ],
+    kind: ProjectKind.Application,
+    from: "2026-03",
+    to: "2026-05",
     status: ProjectStatus.Shipped,
-    stack: ["Pine Script", "State machines"],
+    stack: ["Pine Script"],
     links: [
       { kind: ProjectLinkKind.Repository, href: "https://github.com/elpideus/BreakoutSchematicsIndicator" },
     ],
     media: [],
     client: "Giovanni Roma",
   },
-] as const;
+];
 
-export const PROJECT_BY_SLUG: ReadonlyMap<string, Project> = new Map(
-  PROJECTS.map((project) => [project.slug, project]),
-);
+/** The four on the first scene, strongest first. */
+export const LEADING_SLUGS: readonly ProjectSlug[] = ["orither", "greenlit", "demido-studio", "televault"];

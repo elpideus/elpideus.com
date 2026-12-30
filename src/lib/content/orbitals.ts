@@ -9,9 +9,28 @@
  * `look` is the visual archetype, kept apart from `kind` because `kind` is what
  * the tooltip calls the thing and `look` is how the canvas draws it. A white
  * dwarf and a blue subgiant are both companion stars and look nothing alike.
+ *
+ * The line said about each of them is in each language's `sky.ts`.
  */
 
 import { StarId } from "@/lib/graph/types";
+
+export type OrbitalId =
+  | "sirius-b"
+  | "vega-disc"
+  | "polaris-ab"
+  | "polaris-b"
+  | "betelgeuse-b"
+  | "rigel-b"
+  | "rigel-bb"
+  | "antares-b"
+  | "aldebaran-b"
+  | "proxima-b"
+  | "proxima-c"
+  | "proxima-d"
+  | "alnitak-b"
+  | "mintaka-c"
+  | "spica-b";
 
 export type OrbitalKind = "planet" | "star" | "disc";
 
@@ -34,11 +53,12 @@ export enum OrbitalLook {
 }
 
 export interface OrbitalBody {
-  readonly id: string;
+  readonly id: OrbitalId;
   /** The star this body belongs to, directly or through `parentBody`. */
   readonly star: StarId;
   /** Set when the body orbits another body rather than the star itself. */
   readonly parentBody?: string;
+  /** As catalogues have it. A language may call it something else. */
   readonly name: string;
   readonly kind: OrbitalKind;
   readonly look: OrbitalLook;
@@ -54,8 +74,6 @@ export interface OrbitalBody {
   readonly phase: number;
   /** Decorative angular speed. Farther, real companions move slower. */
   readonly speed: number;
-  readonly tagline: string;
-  readonly fact: string;
 }
 
 export const ORBITALS: readonly OrbitalBody[] = [
@@ -71,8 +89,6 @@ export const ORBITALS: readonly OrbitalBody[] = [
     tilt: 0.5,
     phase: 0.4,
     speed: 0.09,
-    tagline: "The Pup: a white dwarf companion, once the brighter of the pair.",
-    fact: "Orbits Sirius A once every 50.1 years, packed to the density of a diamond the size of Earth.",
   },
   {
     id: "vega-disc",
@@ -93,8 +109,6 @@ export const ORBITALS: readonly OrbitalBody[] = [
      * because anything faster reads as a spinning plate rather than an orbit.
      */
     speed: 0.07,
-    tagline: "Two belts of dust and rubble left over from planet formation, seen almost face on.",
-    fact: "Found by IRAS in 1983. A warm inner belt near 14 AU, a cold outer belt past 80 AU, and a wide clean gap between them where a planet should be.",
   },
   {
     id: "polaris-ab",
@@ -108,8 +122,6 @@ export const ORBITALS: readonly OrbitalBody[] = [
     tilt: 0.55,
     phase: 4.6,
     speed: 0.3,
-    tagline: "A dwarf star tucked close in, only resolved by Hubble in 2005.",
-    fact: "About 18 AU out on a 29 year orbit, lost in the supergiant's glare until then.",
   },
   {
     id: "polaris-b",
@@ -123,8 +135,6 @@ export const ORBITALS: readonly OrbitalBody[] = [
     tilt: -0.3,
     phase: 2.1,
     speed: 0.05,
-    tagline: "A companion star wide enough to see in a small telescope.",
-    fact: "About 2,400 AU out, first resolved by William Herschel in 1780.",
   },
   {
     id: "betelgeuse-b",
@@ -138,8 +148,6 @@ export const ORBITALS: readonly OrbitalBody[] = [
     tilt: 0.25,
     phase: 1.7,
     speed: 0.11,
-    tagline: "A faint companion buried inside the supergiant's own atmosphere.",
-    fact: "Inferred from Betelgeuse's six year brightness cycle, then directly imaged from Gemini North in 2025 and nicknamed Siwarha.",
   },
   {
     id: "rigel-b",
@@ -153,8 +161,6 @@ export const ORBITALS: readonly OrbitalBody[] = [
     tilt: 0.2,
     phase: 4.0,
     speed: 0.045,
-    tagline: "A hot blue star, dwarfed by Rigel's glare and itself not alone.",
-    fact: "Orbits Rigel A at roughly 2,200 AU, wide enough to take millennia to complete.",
   },
   {
     id: "rigel-bb",
@@ -169,8 +175,6 @@ export const ORBITALS: readonly OrbitalBody[] = [
     tilt: 0.9,
     phase: 2.4,
     speed: 1.1,
-    tagline: "The second half of Rigel B: a spectroscopic pair too tight to resolve.",
-    fact: "The two components circle each other every 9.86 days, which is why Rigel B never splits in a telescope.",
   },
   {
     id: "antares-b",
@@ -184,8 +188,6 @@ export const ORBITALS: readonly OrbitalBody[] = [
     tilt: -0.4,
     phase: 5.2,
     speed: 0.03,
-    tagline: "A hot blue companion hidden in the red giant's glare.",
-    fact: "Roughly 529 AU out, completing one orbit every 880 years or so.",
   },
   {
     id: "aldebaran-b",
@@ -200,8 +202,6 @@ export const ORBITALS: readonly OrbitalBody[] = [
     tilt: 0.15,
     phase: 1.1,
     speed: 0.22,
-    tagline: "A confirmed gas giant, one of the few planets found around a giant star.",
-    fact: "About 6.5 Jupiter masses on a 629 day orbit, close enough that the swollen giant has already scorched it.",
   },
   {
     id: "proxima-b",
@@ -216,8 +216,6 @@ export const ORBITALS: readonly OrbitalBody[] = [
     tilt: 0.1,
     phase: 0.6,
     speed: 0.6,
-    tagline: "A rocky world in Proxima's habitable zone, the nearest known exoplanet to the Sun.",
-    fact: "About 1.07 Earth masses, orbiting every 11.2 days, almost certainly locked with one face to the star.",
   },
   {
     id: "proxima-c",
@@ -232,8 +230,6 @@ export const ORBITALS: readonly OrbitalBody[] = [
     tilt: -0.2,
     phase: 3.3,
     speed: 0.28,
-    tagline: "A cold mini-Neptune much further out from the same star.",
-    fact: "Roughly 7 Earth masses, orbiting every 5.2 years, far outside anything the star can warm.",
   },
   {
     id: "proxima-d",
@@ -248,8 +244,6 @@ export const ORBITALS: readonly OrbitalBody[] = [
     tilt: 0.3,
     phase: 5.6,
     speed: 0.9,
-    tagline: "A sub-Earth skimming close in, the smallest of the three.",
-    fact: "About a quarter of Earth's mass, orbiting every 5.1 days.",
   },
 
   // Companions of the project satellites. Those are real stars too, and three
@@ -266,8 +260,6 @@ export const ORBITALS: readonly OrbitalBody[] = [
     tilt: 0.4,
     phase: 0.9,
     speed: 0.34,
-    tagline: "A hot blue giant orbiting the easternmost star of Orion's belt.",
-    fact: "Roughly 400 AU from Alnitak A, which hides a closer companion of its own found in 1998.",
   },
   {
     id: "mintaka-c",
@@ -281,8 +273,6 @@ export const ORBITALS: readonly OrbitalBody[] = [
     tilt: -0.35,
     phase: 3.7,
     speed: 0.28,
-    tagline: "One member of a system that resolves into at least five stars.",
-    fact: "Sits 52 arcseconds from Mintaka A, whose brightest pair eclipse each other every 5.7 days.",
   },
   {
     id: "spica-b",
@@ -296,16 +286,5 @@ export const ORBITALS: readonly OrbitalBody[] = [
     tilt: 0.6,
     phase: 5.1,
     speed: 0.75,
-    tagline: "So close to Spica A that tides pull both stars into eggs.",
-    fact: "One orbit every 4.01 days, the pair separated by about a tenth of the Earth to Sun distance.",
   },
 ] as const;
-
-/** Lookup used when a body orbits another body. */
-export const ORBITAL_BY_ID: ReadonlyMap<string, OrbitalBody> = new Map(
-  ORBITALS.map((body) => [body.id, body]),
-);
-
-export function orbitalsOf(star: StarId): readonly OrbitalBody[] {
-  return ORBITALS.filter((body) => body.star === star);
-}

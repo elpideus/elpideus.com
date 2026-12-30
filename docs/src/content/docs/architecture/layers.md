@@ -1,47 +1,71 @@
 ---
 title: Layers
-description: The two layers the site is made of and the contract between them.
+description: The layers the site is made of and the contract between them.
 ---
 
-The site is two layers stacked on top of each other, plus a thin bridge between them.
+The site is a sky drawn in WebGL, words drawn in the DOM, and a few small modules between them that
+let each follow the other without importing it.
 
-## The canvas layer
+[`.agents/direction.md`](https://github.com/elpideus/elpideus.com/blob/main/.agents/direction.md)
+explains what all of this is meant to feel like. These pages only say how it is built.
 
-`src/components/canvas` owns everything drawn in WebGL: the nebula shell, three starfield layers,
-the constellation lines, the stars themselves, the camera rig and post processing. It renders no
-text and holds no content.
+## What is mounted where
 
-## The overlay layer
+`src/app/[build]/[language]/(map)/layout.tsx` renders `SiteRoot` with the words of its language and a
+`handheld` flag. Both come from the folder names, which `next.config.ts` chooses for each request. A
+layout is the one part of the tree Next.js keeps across a navigation, so the sky is never torn down.
+The pages under it carry only the readable twin of their star (see
+[Discovery](/operations/discovery/)).
 
-`src/components/overlay` owns everything readable: panels, tooltips, the star chart on the right,
-the header, the intro veil and the custom cursor. It is ordinary DOM, so text stays selectable and
-assistive technology sees a normal document.
+`src/components/SiteRoot.tsx` renders, inside the `LanguageProvider`
+([Languages](/content/languages/)) and in this order:
 
-The overlay root does not capture pointer events. Individual pieces opt back in, which is what
-lets a drag anywhere on the page orbit the camera.
+| Piece | What it is |
+| --- | --- |
+| `Opening` | The eclipse. See [The opening](/architecture/opening/). |
+| `SoundControl` | The way in, then the volume. See [Sound](/architecture/sound/). |
+| `DesktopApp` or `MobileApp` | The build, code split with `next/dynamic`. |
+| `Epilogue` | [The ending](/architecture/ending/) and [Your star](/architecture/your-star/). |
+
+The first two belong to neither build, so they are in the first HTML the server sends and are never
+mounted twice. The build is wrapped in an element that is `inert` while the eclipse is loading, and
+while the ending or a visitor's star has the screen.
+
+## The canvas
+
+Each build mounts one `SkyCanvas` behind everything. The scene itself is plain three.js in
+`src/lib/three`, shared by both builds. It renders no readable text and holds no words. See
+[The 3D layer](/architecture/canvas/).
+
+## The overlay
+
+`src/components/overlay` is the desktop frame and scene. `src/components/sections` holds what each
+scene says, and both builds use it. See [The overlay](/architecture/overlay/). The phone and tablet
+frame is in `src/components/mobile`. See [The handheld build](/architecture/handheld/).
 
 ## The bridge
 
-Two modules connect the layers without either importing the other's components:
+`src/lib/state` is where the layers meet:
 
-- `src/lib/state/journey.ts` holds intent: which star has focus, whether the camera is travelling,
-  what is hovered. Both layers read it.
-- `src/lib/state/panel.ts` holds the offset the visitor has dragged the waypoint panel by.
-- `src/lib/state/anchors.ts` holds screen positions. The canvas projects every star once per frame
-  and writes the result; the overlay reads it inside its own animation frame and positions panels
-  with plain transforms.
+| Module | Carries |
+| --- | --- |
+| `journey.ts` | Where the visitor is: focus, hover, the current flight. |
+| `flight.ts` | What the camera is doing this frame, for the chrome, the year and the sound. |
+| `anchors.ts` | Where every star and companion is on screen, in pixels. |
+| `view.ts` | Orbit, dolly and pointer position. |
+| `map.ts` | Whether the map is open. |
+| `opening.ts` | Loading progress and the phase of the eclipse. |
+| `finale.ts` | The clock of the ending. |
+| `guestStar.ts` | The visitor's own star, when the camera is on it. |
+| `pointer.ts` | Whether the pointer has moved since the scene was shown, and means what it is on. |
+| `cursor.ts`, `pull.ts`, `sky.ts`, `orbitalHover.ts` | Cursor shape, scroll pull, hovering. |
+| `mobile.ts` | Scroll and tilt values that the phone's page hands to its sky. |
 
-Neither per frame path goes through React state, so flying across the map costs zero re-renders.
+Values that change every frame are plain mutable objects with a subscribe function, not React
+state. React only hears about things that change what is on the page.
 
-## The same shape, twice
+## Why DOM over the canvas
 
-Touch devices get a separate build with the same three part shape: a leaner WebGL layer in
-`src/components/mobile/sky`, readable DOM in `src/components/mobile`, and the same journey store
-between them. It reuses every panel body from `src/components/sections` and none of the desktop
-chrome. See [the handheld build](/architecture/handheld/).
-
-## Why a DOM overlay rather than text in the scene
-
-Text drawn inside WebGL cannot be selected, is invisible to search engines, is expensive to lay
-out and is difficult to make accessible. Anchoring DOM to projected positions keeps the magic of
-content orbiting a star while keeping every advantage of a normal page.
+Text drawn inside WebGL cannot be selected, is invisible to search engines and is hard to make
+accessible. Publishing screen positions from the canvas and placing ordinary elements there keeps
+words attached to stars and keeps them ordinary words.
