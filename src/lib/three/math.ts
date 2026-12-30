@@ -20,17 +20,13 @@ export function damp(current: number, target: number, smoothing: number, delta: 
   return lerp(current, target, 1 - Math.pow(smoothing, delta));
 }
 
-/** Cubic ease in and out, used for camera flights. */
-export function easeInOutCubic(t: number): number {
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+/** Eased 0 to 1 between two edges, with no acceleration at either end. */
+export function smootherstep(from: number, to: number, value: number): number {
+  const t = clamp((value - from) / (to - from), 0, 1);
+  return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
-/** Ease out with a soft landing, used for panel entrances. */
-export function easeOutExpo(t: number): number {
-  return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
-}
-
-/** Deterministic pseudo random in the 0..1 range, seeded by an integer. */
+/** Deterministic pseudo random in the 0..1 range, seeded by a number. */
 export function hashNoise(seed: number): number {
   const x = Math.sin(seed * 127.1) * 43758.5453;
   return x - Math.floor(x);

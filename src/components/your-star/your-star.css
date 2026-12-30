@@ -1,0 +1,293 @@
+/*
+ * "When were you born?", and the star that answers.
+ *
+ * The question is one figure in the middle of the sky. The answer is set exactly like
+ * a scene of the map: the star on its side, the words on theirs, with the classes of
+ * `globals.css`. What is here is the figure, and where the words go on a phone.
+ */
+.your-star {
+  /* Beside the star, and never on it. */
+  --words-left: clamp(50vw, calc(var(--star-side, 0px) + 1.5rem), 60vw);
+
+  position: fixed;
+  z-index: 45;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  color: var(--color-ink);
+  opacity: 0;
+  outline: none;
+  visibility: hidden;
+  transition:
+    opacity 260ms linear,
+    visibility 0s linear 260ms;
+}
+
+.your-star[data-shown="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+}
+
+/* -------------------------------------------------------- the question --- */
+
+.ask {
+  --figure: min(22vw, 44dvh);
+
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 0 24px;
+  text-align: center;
+  touch-action: none;
+}
+
+.ask[data-shown="false"] {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 260ms linear,
+    visibility 0s linear 260ms;
+}
+
+/* The constellation may be behind it, and it is made of lines and points. */
+.ask::before {
+  position: absolute;
+  z-index: -1;
+  inset: 8% 0;
+  background: radial-gradient(
+    closest-side,
+    rgb(4 4 4 / 0.78),
+    rgb(4 4 4 / 0.62) 52%,
+    rgb(4 4 4 / 0.24) 78%,
+    transparent
+  );
+  content: "";
+}
+
+.ask[data-shown="true"]::before,
+.ask[data-shown="true"] > * {
+  animation: expose 900ms var(--ease-expose) backwards;
+}
+
+.ask[data-shown="true"] > .ask-figure {
+  animation-duration: 1400ms;
+  animation-delay: 420ms;
+}
+
+.ask[data-shown="true"] > .type-caption {
+  animation-delay: 1100ms;
+}
+
+.ask[data-shown="true"] > .button {
+  animation-delay: 1160ms;
+}
+
+.ask[data-shown="true"] > .portfolio {
+  animation-delay: 1220ms;
+}
+
+.ask-figure {
+  position: relative;
+  margin-top: calc(var(--figure) * 0.07 + 0.25rem);
+  font-size: var(--figure);
+  font-stretch: 125%;
+  font-weight: 300;
+  line-height: 0.96;
+  white-space: nowrap;
+}
+
+.ask-figure .digit {
+  width: 0.72em;
+}
+
+/* Under the figure like under any other field, because it is one. */
+.ask-figure::after {
+  position: absolute;
+  right: 0.06em;
+  bottom: -1px;
+  left: 0.06em;
+  height: 1px;
+  background: color-mix(in srgb, var(--color-ink) 42%, transparent);
+  content: "";
+  transition: background-color 260ms linear;
+}
+
+.ask-figure:hover::after {
+  background: color-mix(in srgb, var(--color-ink) 70%, transparent);
+}
+
+.ask-figure:has(.ask-field:focus-visible)::after {
+  height: 2px;
+  background: var(--color-ink);
+}
+
+/* The real field lies over the figures. At this size a phone does not zoom in on it. */
+.ask-field {
+  position: absolute;
+  inset: -1rem 0;
+  width: 100%;
+  height: calc(100% + 2rem);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: transparent;
+  cursor: grab;
+  font-size: 16px;
+  opacity: 0;
+  text-align: center;
+  touch-action: none;
+}
+
+.ask-figure[data-held="true"] .ask-field {
+  cursor: grabbing;
+}
+
+.ask > .type-caption {
+  margin-top: 1.375rem;
+}
+
+.ask > .button {
+  margin-top: 1.75rem;
+  min-width: 11.5rem;
+}
+
+.ask > .portfolio {
+  margin-top: 1.75rem;
+  font-size: 0.9375rem;
+}
+
+.ask-hint[data-touch] {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .ask-hint {
+    display: none;
+  }
+
+  .ask-hint[data-touch] {
+    display: inline;
+  }
+}
+
+@media (max-width: 899px) and (orientation: portrait) {
+  .ask {
+    --figure: min(calc((100vw - 48px) / 2.9), 14rem);
+  }
+}
+
+@media (max-height: 520px) {
+  .ask {
+    --figure: 36dvh;
+  }
+
+  .ask > .type-caption {
+    margin-top: 0.75rem;
+  }
+
+  .ask > .button,
+  .ask > .portfolio {
+    margin-top: 0.875rem;
+  }
+}
+
+/* ---------------------------------------------------------- the answer --- */
+
+.your-star .scene {
+  left: var(--words-left);
+}
+
+.your-star .scene-scroll {
+  display: grid;
+  align-content: safe center;
+}
+
+/* One long word may not be wider than its half of the screen. */
+.star-name {
+  --room: calc(100vw - var(--words-left) - var(--edge) - 0.5rem);
+
+  font-size: min(clamp(3.25rem, 7.6vw, 8.5rem), calc(var(--room) / var(--letters)));
+}
+
+.star-words {
+  display: grid;
+  max-width: 34rem;
+  gap: 1.25rem;
+  margin-top: 2rem;
+}
+
+.star-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-top: 0.75rem;
+}
+
+.your-star .scene .portfolio {
+  margin-top: 0.25rem;
+}
+
+@media (max-width: 899px) and (orientation: portrait) {
+  .your-star .scene {
+    top: clamp(44dvh, calc(var(--star-foot, 0px) + 1.5rem), 56dvh);
+    left: 0;
+  }
+
+  .your-star .scene-scroll {
+    left: 0;
+    align-content: safe end;
+    padding: 1.5rem 24px calc(5.25rem + env(safe-area-inset-bottom, 0px));
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 1.5rem,
+      #000 calc(100% - 5rem - env(safe-area-inset-bottom, 0px)),
+      transparent calc(100% - 3.75rem - env(safe-area-inset-bottom, 0px))
+    );
+  }
+
+  .star-name {
+    --room: calc(100vw - 48px);
+  }
+
+  .star-words {
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+
+  .star-actions {
+    margin-top: 0.25rem;
+  }
+
+  .star-scrim {
+    background: linear-gradient(
+      to bottom,
+      transparent 36dvh,
+      rgb(4 4 4 / 0.42) 44dvh,
+      rgb(4 4 4 / 0.72) 54dvh,
+      rgb(4 4 4 / 0.82)
+    );
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .your-star .scene-scroll {
+    padding: 3.5rem max(24px, env(safe-area-inset-right, 0px)) 1.5rem var(--overhang);
+    mask-image: none;
+  }
+
+  .star-name {
+    --room: calc(100vw - var(--words-left) - max(24px, env(safe-area-inset-right, 0px)) - 0.5rem);
+
+    font-size: min(14dvh, calc(var(--room) / var(--letters)));
+  }
+
+  .star-words {
+    gap: 0.75rem;
+    margin-top: 1rem;
+  }
+}

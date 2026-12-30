@@ -1,232 +1,173 @@
 ---
 title: The handheld build
-description: The separate, touch first version of the site, how it is chosen and how it works.
+description: The phone and tablet version of the site, how it is chosen and how it works.
 ---
 
-The site ships as two builds. The desktop build is the scroll driven star map flown with a mouse.
-The handheld build is the touch first version, with its own 3D sky and its own chrome.
-
-They are peers, not breakpoints. Neither is a responsive variant of the other: they share content,
-the star graph and the journey store, and nothing else.
-
-Inside the handheld build there are two chrome layouts, which is a different thing from a third
-build. Both ship in the same bundle and run the same scene, the same camera, the same scroll engine
-and the same panel bodies:
-
-- **The deck**, for phones. One column, with an open sky window cut in above each panel, because a
-  phone screen has room for exactly one thing at a time.
-- **The bridge**, for tablets. A sky that never scrolls away, with the reading in a console docked
-  against one edge of it, because a tablet has room for both and showing one at a time wastes half
-  the glass.
+Phones and tablets get their own build. The page scrolls, and the scroll is the journey. It shares
+the content, the star graph, the journey store and the scene with the desktop, and none of its
+chrome. One composition serves a phone and a tablet, upright and on their sides.
 
 ## Choosing a build
 
-`src/app/page.tsx` reads the user agent on the server and renders `SiteRoot` with a `handheld`
-flag. `SiteRoot` code splits the two builds behind `next/dynamic`, so a phone never downloads the
-desktop scene and a laptop never downloads the deck.
+Every page is made once for each build. `next.config.ts` reads the user agent and sends phones and
+tablets to the `touch` ones, whose layout renders `SiteRoot` with a `handheld` flag. `SiteRoot` code
+splits the two builds with `next/dynamic`, so a phone never downloads the desktop scene.
 
-`useHandheld` then refines that verdict in the browser, and may only add to it: a coarse pointer on
-a screen whose short edge is 1100 CSS pixels or less counts as handheld whatever the user agent
-claimed. That is what makes device emulation, in app browsers and tablets behave. Tablets are
-deliberately included: the desktop build is flown with hover and drag, and a touch screen has
-neither.
+`useHandheld` may add to that verdict in the browser, never take from it: a coarse pointer on a
+screen whose short edge is 1100 CSS pixels or less counts as handheld. Tablets are included on
+purpose, because the desktop is flown with hover and drag.
 
-## Choosing a layout
+An iPad calls itself a Mac, so it is one of the visitors that only the browser can recognise. The
+opening is on screen long before React is, so its first child is a one line script that asks the same
+question and corrects `data-build` before anything is drawn. Without it, the name and the eclipse are
+laid out for a desktop and jump once the page wakes up.
 
-The page also passes a `layout`, seeded from `device.type === "tablet"`, so a tablet does not paint
-the phone deck for a frame before correcting itself. `useFormFactor` then measures the screen: a
-short edge of 620 CSS pixels or more is the bridge. The threshold sits above every phone in either
-orientation and below every tablet in portrait, so turning a device never changes the answer. The
-enums themselves live in `src/lib/state/layout.ts`, without a client directive, because the page
-reads them on the server.
+## The pieces
 
-## Shape of the build
+| File in `src/components/mobile` | Job |
+| --- | --- |
+| `MobileApp.tsx` | The root: sky, words, the two edges, the map and the way into the ending. |
+| `Column.tsx`, `Scene.tsx` | The nine scenes under each other, or one project in their place. |
+| `useJourneyScroll.ts` | Turns the scroll into the journey, and a tap into a place on the page. |
+| `Edges.tsx`, `Year.tsx` | The top line and the bottom line. |
+| `SkyMap.tsx` | The names by their stars when the camera pulls back. |
+| `panelBody.tsx`, `Works.tsx` | Which words belong to which star, and the list of projects. |
+| `legible.ts` | Which part of a picture a phone shows. |
+| `reading.ts`, `stage.ts` | Where the reader is, and what is on the page. |
+| `useLean.ts` | Leans the title in view against the tilt. |
+| `sky/` | `MobileSky.tsx` mounts the canvas, `MobileStage.tsx` draws one frame. |
 
-```
-src/components/mobile
-  MobileApp.tsx        root: the sky, and whichever layout was chosen
-  useJourneyScroll.ts  scroll to journey binding, shared by both layouts
-  panelBody.tsx        panel kind to section body, shared by both layouts
-  Waypoint.tsx         one section, in either the deck or the dossier frame
-  ChartMap.tsx         the map projected from above, shared by both layouts
-  MobileDeck.tsx       phone: the scrolling column
-  MobileHud.tsx        phone: fixed chrome, the nine rung ladder
-  StarChart.tsx        phone: the whole map as a sheet
-  SatelliteSheet.tsx   phone: a project satellite, opened over the deck
-  bridge/
-    Bridge.tsx         tablet: where the console docks, and where the star is framed
-    BridgeDossier.tsx  tablet: the reading, and the satellite that covers it
-    BridgeMasthead.tsx tablet: the mark and the curriculum, hung per orientation
-    BridgeRail.tsx     tablet: the ladder, stood upright beside the sky
-    BridgeChart.tsx    tablet: the map, pinned, with a live marker
-    useSkyLook.ts      tablet: drag the sky to look around
-  sky/                 the WebGL layer
-```
+The panel bodies come from `src/components/sections`, as on the desktop. The exception is the list
+of projects: a thumb has no pointer, so `Works` shows stills.
 
-Every panel body is the same component the desktop build uses, straight out of
-`src/components/sections`. The handheld build owns its chrome and its scene, never its copy.
+A picture of a whole window cannot be read at this size, so a phone shows a part of it, in the list and
+on the project's own page, and a tap opens the whole. `legible.ts` says which part: one chosen for a wide
+frame, or else the picture's `crop`, a little wider. Pictures with neither are shown whole. The list
+shows the picture marked `wide` in `projects.ts`, or else the one the desktop holds in front of the star. On a tablet
+the first picture of a project is large enough to stay whole.
 
 ## Scroll is the journey
 
-The desktop map pages: one gesture, one flight, one star. The deck maps scrolling continuously onto
-the same path instead.
+The document itself scrolls. All nine scenes lie under each other, with open sky between them. Their
+titles are there from the start and what is under the titles comes when the visitor asks to come in,
+while the eclipse is still in front of it: see "The readable twin" in
+[Discovery](/operations/discovery/). `useJourneyScroll` writes `telemetry.progress`, a float index into `JOURNEY`, from scroll
+events.
 
-`useJourneyScroll` writes `telemetry.progress`, a float index into `JOURNEY`, from an animation
-frame. It is the engine both layouts fly on: all it needs is a scrolling box and one element per
-waypoint inside it, so the phone's full screen column and the tablet's narrow dossier are the same
-code.
+While a scene is read the camera stands still. It lets go when the last line of the scene
+is just clear of the bottom line, and the sky that follows is the flight, forwards and backwards
+under the finger. The old words go out early in the flight and the new ones come up near its end.
+The nearest star is reported to the journey store.
 
-`MobileRig` reads it inside `useFrame` and parks the camera on the matching point of the polyline
-through the real star positions. Progress `2.5` is halfway between the third and fourth star, and
-the camera is genuinely there.
+Words need a dark star behind them. A disc that is white under a black veil can only turn grey, so
+the dark is made in the camera first: as a title climbs over its star the lens is stopped down, and
+opens again while the last lines leave, so that every flight begins in a lit sky. The scroll writes
+how far into `telemetry.stopped`, and the rig follows it:
 
-Two positions are tracked, not one:
+- **The sky** is exposed for half as much (`uExposure`).
+- **Each star** goes further, down to one reading for all of them. `StarBody.develop` takes the light
+  away before the tone curve and carries the star's own hue on as it does, so Vega ends a deep blue and
+  Polaris a deep amber. The more pale a star is, the more its hue has to be carried.
+- **Never** on the desktop, on the map, in the ending or on a phone on its side. Words stand beside the
+  star there. At zero nothing is written, and the picture is the one it always was.
 
-- **Progress** drives the camera. It reaches a whole number when a waypoint reaches the top of the
-  scrolling box.
-- **The waypoint being read** drives the chrome, and is whichever panel covers the reading line:
-  45% down the phone deck, 35% down the tablet dossier, which is narrower and therefore runs
-  longer. A long panel holds the reader in place while the camera drifts on.
+What the page lays over the sky only calms it. `data-dim` puts it there as the flight arrives, and it
+is thinner once the root says `data-stopped`. `data-lit` brings the words up a moment later. The
+picture of a project goes out in the same way as it reaches the header, so nothing shows through behind
+the name.
 
-The journey store stays the single source of truth. The deck reports arrivals into it with
-`goToIndex` and listens for jumps out of it, so the chart sheet, the path route and the in panel
-links keep working without knowing which layout is mounted. A satellite focus is ignored by the
-scroll engine on purpose: its sheet or dossier covers the reading, and leaving the column parked on
-Betelgeuse is what makes closing it feel like stepping back.
+A flight has no words, and the framings of the scenes keep the Milky Way out of the half that has
+them. So the camera looks up on the way (`LOOKS_UP` in `handheldRig.ts`), which brings the band down
+into the middle of the screen, and is back on its star before the next title comes up.
 
-## Framing is the chrome's decision
+After changing any of this, measure the text against what is behind it, down the whole page. It has to
+stay at 4.5 to 1.
 
-Where the star lands on the glass is not the rig's business. The chrome writes `telemetry.focusX`
-and `focusY`, a position on the screen as a fraction of it, and the rig turns that into a look at
-offset once it knows how wide the frustum is at its parking distance. Aiming away from a point is
-what pushes it towards the opposite edge, so the offset is subtracted from the look at target.
+The last segment of the top line and the year follow the same numbers through `reading` and
+`flight`. React only hears what is on the page and whether it may be read (`useStage`). The rest is
+data attributes on the root, which `hand.css` answers to.
 
-| Layout | focusX | focusY | Why |
-| --- | --- | --- | --- |
-| Deck | 0.5 | 0.28 | The middle of the sky window, once the header is allowed for |
-| Bridge, landscape | 0.71 | 0.44 | The middle of the sky the console leaves, clear of the chart |
-| Bridge, portrait | 0.5 | 0.19 | The middle of the open sky above the console |
+## Taps
 
-One camera therefore serves three arrangements, and moving a panel never means editing the rig.
+A tap on a link, a name on the map or a project is a jump. The words go dark, the page is put where
+it has to be while nobody can see it, and the words come up when the camera arrives. Focus moves to
+the new title, for whoever is listening rather than looking.
 
-## The bridge
+A project takes the place of the column, which waits hidden and laid out, so going back returns to
+the same line.
 
-There is no layout to keep in step. The sky is a single full bleed layer, and the console is laid
-over the part of it that belongs to the reading, so whatever the console does not cover is the
-window. Only the edge it docks against changes with orientation: the left of the screen in
-landscape at 42% of the width, the bottom in portrait at 58% of the height, with rounded shoulders
-and a lit seam so the screen reads as sky with an instrument panel slid up into it rather than as
-two stacked halves of equal weight.
+Scrolling rewrites the address and leaves no history. A tap and an opened map each get an entry of
+their own, so Back undoes them and returns to the pixel the tap was made from. That is
+`src/lib/hooks/useSteps.ts`, shared with the desktop. It must run before `usePathRoute`.
 
-- The console is one continuous surface, not a stack of floating cards. The sky is already a
-  permanent viewport beside it and the console is already glass, so a card around each section
-  would be glass on glass. The waypoints run as a single document instead.
-- What divides them is the transit rule: a mark in the colour of the star being approached, the leg
-  readout, and a hairline out to the edge. It is the divider and the instrument at once, which is
-  why no empty air is needed between sections.
-- The masthead caps the console in landscape and hangs over the open sky in portrait, where the
-  console starts halfway down the screen and would otherwise put the mark in the middle of it.
-- A satellite takes over the reading and nothing else. The masthead sits outside it, so the way
-  back to the origin never disappears, and the camera genuinely leaves the corridor: the project is
-  on one side of the screen and its star is on the other. It is opaque, unlike the console, because
-  the reading would otherwise show straight through it.
-- The chart is pinned rather than opened. A live marker slides along the route inside it, written
-  straight into the SVG from an animation frame, which turns the map from a menu into an
-  instrument: scroll position, camera and chart all say the same thing at once.
-- The ladder stands upright along the edge of the screen at full touch size and names the star it
-  is on. The rung is the whole touch target; the name floats beside it out of the flow, so the rail
-  never swallows a drag meant for the sky next to it. In portrait it crosses the console, which
-  leaves it a gutter to cross and paints underneath it.
+## The frame
 
-## Drag the sky
+- **Top:** nine segments that fill as the scenes are read, the owner's name, and the year the light
+  left the star. Between two scenes the year rolls with the finger. Once a title has scrolled away,
+  and until the next one is up, the name makes room for the section, which opens the map. Halfway
+  through a flight it changes to the one ahead, so the open sky always has a name.
+- **Bottom:** projects, curriculum, contact and the map. Upright, the line leaves while the reader
+  scrolls on and returns when they turn back. Its gaps are shares of the width, so that all four words
+  and the sound control fit at 320 pixels.
+- **The bottom line** steps aside for whoever reads on, and comes back at the first move up. It waits
+  until the title has scrolled away, because that is when the title's place in the top line starts to
+  open the map: one of the two is always there.
+- **The map:** opened from the bottom line, or from a title. The camera pulls back and nine
+  names come up by their stars. Which side of its star a name takes is a table in `SkyMap.tsx`, one
+  for upright and one for sideways. A tap near a star counts as a tap on it.
+- **The end:** the row that opens [the ending](/architecture/ending/), and under it 30 percent of a
+  screen of open sky. Scrolling through that sky draws the row's line and starts the ending.
 
-`useSkyLook` gives the tablet the desktop orbit gesture back in touch form, over the sky window
-only. The phone has nothing like it and should not: every pixel there belongs to the deck
-scrolling.
+Links inside a line of text get their height from padding on the inline element, which gives a thumb
+at least 24 pixels and does not move the line.
 
-The offset goes straight into `telemetry.lookX/lookY`, never into React state, and the rig damps
-towards it, so releasing the drag drifts the sky back onto the flight path instead of snapping it.
-A quarter of the offset survives the release, which gives a flick a trailing lean. The sky follows
-the hand rather than the camera following it, the same grab and pull the desktop gesture uses.
+## Where the star stands
 
-## Tilt
+Upright, the star has the top of the screen and the words the bottom. On its side, each has a half.
+The lengths that say so are in `src/styles/hand-lengths.css`, on the root element, because the opening uses
+them too and hands over the name and the eclipse in the same places.
 
-`src/lib/hooks/useDeviceTilt.ts` turns the device motion sensors into two numbers, published
-two ways:
+Heights of text are in `svh` and the sky is `100lvh` tall, so the browser's bars can come and go
+without moving a line or resizing the canvas.
 
-- into `telemetry`, for the rig, which applies them with `rotateX`, `rotateY` and `rotateZ` after
-  `lookAt`, on top of the flight path rather than mixed into it;
-- onto the root element as `--tilt-x` and `--tilt-y` in degrees, plus `--tilt-nx` and `--tilt-ny`
-  as raw fractions for anything that has to multiply a length inside `calc`. The panel sheen and
-  the ladder parallax are pure CSS reading those variables, so no React render is involved.
+Only the browser can work out the styles' sums. So an empty element is placed where the star should
+be, and the scroll engine reads it back into `telemetry.focusX` and `focusY`, as fractions of the
+canvas. That is the middle of the space left for the star.
 
-Two sensors can supply the pose. `deviceorientation` is the good one, but a browser only fires it
-when the hardware can be fused into a pose, which takes a gyroscope or a magnetometer, and plenty
-of phones ship neither. Those carry a bare accelerometer, so `devicemotion` is attached alongside
-and its `accelerationIncludingGravity` vector is turned into the same pitch and roll: at rest that
-vector is one gravity pointing out of whichever face is up, and its direction alone fixes both
-angles. The yaw an accelerometer cannot give is never asked for. Real acceleration from waving the
-phone about lands in the same reading, so the vector runs through a low pass before the angles are
-taken, and a sample too short to point anywhere is dropped. Both sensors are armed together and the
-first to speak owns the stream; orientation may take it over from motion later, never the other way
-round, and the neutral pose is recalibrated when it does. On iOS both permission gates are asked in
-the same gesture, and one grant is enough to run on.
-
-Tilt is always on and has no control. `useTiltEngine` arms the sensor when the mobile build
-mounts; where the platform gates it behind a gesture, iOS being the only one, the permission call
-is parked on the first event Safari counts as activation, which `touchend` after an ordinary scroll
-satisfies, so nobody has to find a button. `pointerdown` is not used for this: it fires first but
-does not activate, and spending the gesture on it gets the call thrown out. A call that throws
-decided nothing, so the next gesture retries, up to four. The first sample becomes the neutral pose, so however
-the phone is being held at that moment counts as level. A device that exposes the event and never
-fires it is recorded as having no sensor after a second or so, and then re-registered on a slow
-timer, twenty times before it gives up, starting over whenever the tab is shown again. Registering
-is what asks the browser to start the sensor, and a browser that had nothing to give at that moment
-never comes back to that listener by itself: a desktop answers no and keeps answering no even after
-DevTools starts emulating one. Re-registering is the only way to ask again. On a phone the first
-sample lands at once and none of this runs. Reduced motion is the only thing that switches the whole
-thing off, and it eases back to level rather than snapping.
-
-Nothing in the chrome mentions any of this. `TiltStatus` is still tracked in `useMobileUi` because
-the engine has to know whether a sample ever arrived, but no component reads it: tilt either works,
-in which case the sky says so, or it does not, in which case a control would only advertise a
-disappointment.
+Upright, each star is then moved a little from there and given a size of its own, so that no two
+scenes in a row are framed alike. Those shots are the `SHOTS` table in
+`src/lib/three/handheldRig.ts`, in shares of the space, never in pixels. Sirius and Canopus stay in
+the middle: the opening's eclipse sits on the first and the ending lets go of the second. Betelgeuse
+is sized for the ring of its eight projects, and lifted off the title where there is sky above it.
 
 ## The sky
 
-`src/components/mobile/sky` is a shorter list than the desktop canvas, and every omission is
-deliberate:
+The canvas is the same `SkyCanvas` and the same `Cosmos` as the desktop, with a cheaper setting
+and no post processing. See [Performance](/operations/performance/). It takes no touches.
 
-| Piece | What it does | Difference from desktop |
-| --- | --- | --- |
-| `MobileNebula` | The cloud shell | `NEBULA_FRAGMENT_LEAN`: no domain warp, fewer octaves, coarser sphere |
-| `MobileStarfield` | The still sky | Two layers instead of three, roughly half the points |
-| `SkyLinks` | The constellation | Plain additive lines, one draw call, no pulse shader |
-| `MobileStars` | The section stars | Faked bloom with a second wide halo quad, no pointer picking |
-| `WarpStreaks` | Speed | New: line segments stretched by the camera speed of the last frame |
+`src/lib/three/handheldRig.ts` flies the camera. On the column, each leg is a flight path planned
+once for the size of the screen, and the scroll picks a point along it. A quick flick is smoothed
+into a flight. A project, the map, the ending and a visitor's own star are real flights, timed by
+the clock.
 
-There is no post processing. Bloom is the single most expensive thing on the desktop screen, so the
-glow is drawn per star instead: three transparent quads beat a full screen convolution. The pixel
-ratio is capped at 1.5 for the same reason.
+## Tilt
 
-Nothing in the sky answers to a tap, in either layout: stars are chosen from the chart rather than
-aimed at. On the deck the whole surface belongs to the scroll; on the bridge the sky window answers
-to a drag, and to nothing else.
+`src/lib/hooks/useDeviceTilt.ts` turns the motion sensors into two numbers in `telemetry`. The rig
+uses them for a glance of the camera, and `useLean` moves the title in view by a few pixels.
+
+- `deviceorientation` is used where the phone can fuse a pose. A phone with only an accelerometer
+  is read through `devicemotion` and its gravity vector. Orientation may take over from motion,
+  never the other way round.
+- The first sample is level, however the phone is being held.
+- iOS asks permission first, so nothing is asked until the visitor taps the offer in the first
+  scene.
+- Chrome has the same question but answers without it, so the offer waits for 600 ms of silence
+  before it shows. It stands under the first scene and takes no room, so it never moves the page.
+- Silence is retried by registering again, a limited number of times.
 
 ## Rules that carry over
 
 - Nothing that updates every frame goes through React state.
 - The canvas renders no readable text.
-- `damp()` is frame rate independent; do not replace it with a raw lerp.
-- Roll is applied with `rotateZ` after `lookAt`, never damped as an Euler component.
-- The `react-hooks/immutability` rule is off for `src/components/mobile/sky/**`, for the same
-  reason it is off for the desktop canvas: those objects belong to three.js.
-
-## Two traps worth knowing
-
-- `.u-ticks` carries `position: relative`, and it is declared after Tailwind's own `absolute` in
-  the utilities layer. An element wearing both ends up back in flow, quietly, with its `bottom`
-  read as a relative offset. Pin such an element from a wrapper instead.
-- An `<svg>` with `width: auto` does not honour its `viewBox` ratio: it falls back to filling its
-  container, and a container sized by its contents then resolves to the whole available width. Give
-  the drawing a width and let the height follow.
+- The `react-hooks/immutability` rule is off for `src/components/mobile/sky` and
+  `src/components/canvas`: those objects belong to three.js.

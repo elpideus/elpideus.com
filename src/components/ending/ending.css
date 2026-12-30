@@ -1,0 +1,563 @@
+/*
+ * The ending.
+ *
+ * Nothing in here animates: every opacity is written by `Exposures` from the clock of
+ * the ending. What is here is where each thing stands, worked out from what the camera
+ * is showing at that second on a wide screen and on a phone held upright.
+ */
+.ending {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  color: var(--color-ink);
+  opacity: 0;
+  outline: none;
+  touch-action: none;
+  visibility: hidden;
+  transition:
+    opacity 260ms linear,
+    visibility 0s linear 260ms;
+}
+
+.ending[data-shown="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+}
+
+.ending[data-still="true"] {
+  cursor: none;
+}
+
+/* --------------------------------------------------------------- lines --- */
+
+.ending-lines {
+  --line-size: clamp(2.25rem, 4.4vw, 5.5rem);
+
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ending-line {
+  position: absolute;
+  isolation: isolate;
+  top: 50%;
+  left: 54vw;
+  margin-top: 0;
+  margin-bottom: 0;
+  font-size: var(--line-size);
+  line-height: 1.04;
+  text-wrap: nowrap;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+/*
+ * Antares fills the left of the frame and then falls away to where this line would end. So
+ * the line stands higher and further off, and the star goes by under it.
+ */
+.ending-line[data-passes="antares"] {
+  top: 35%;
+  left: 58vw;
+}
+
+/* The dark a line needs behind it. Much larger than the words, so that it has no shape. */
+.ending-shade {
+  position: absolute;
+  z-index: -1;
+  inset: -1.5em -2.4em;
+  background: radial-gradient(
+    closest-side,
+    rgb(4 4 4 / 0.74),
+    rgb(4 4 4 / 0.6) 45%,
+    rgb(4 4 4 / 0.24) 74%,
+    transparent
+  );
+}
+
+.ending-part,
+.ending-row {
+  display: block;
+}
+
+.ending-part + .ending-part {
+  margin-top: 0.46em;
+}
+
+.ending-row[data-cut="narrow"] {
+  display: none;
+}
+
+/* Under the constellation, and over it. Both on the axis the drawing hangs from. */
+.ending-line:is([data-place="below"], [data-place="above"]) {
+  right: 0;
+  left: 0;
+  width: max-content;
+  margin-right: auto;
+  margin-left: auto;
+  text-align: center;
+  transform: none;
+}
+
+.ending-line[data-place="below"] {
+  top: auto;
+  bottom: 8.5dvh;
+}
+
+.ending-line[data-place="above"] {
+  top: 12dvh;
+}
+
+/* A phone held upright reads from the left edge, like the opening does there. */
+@media (max-width: 899px) and (orientation: portrait) {
+  .ending-lines {
+    --line-size: min(calc((100vw - 48px) / 9.4), 3.5rem);
+  }
+
+  .ending-line,
+  .ending-line:is([data-place="below"], [data-place="above"]) {
+    top: var(--opening-text-y);
+    right: auto;
+    bottom: auto;
+    left: 24px;
+    margin-right: 0;
+    margin-left: -0.055em;
+    text-align: left;
+    transform: none;
+  }
+
+  /* Held upright, the same star comes down from the top edge to the middle, and stops there. */
+  .ending-line[data-passes="antares"] {
+    top: 68dvh;
+    left: 24px;
+  }
+
+  .ending-line[data-narrow-place="above"] {
+    top: calc(4.75rem + env(safe-area-inset-top, 0px));
+  }
+
+  /* Three rows between the drawing and the sound control. */
+  .ending-line[data-narrow-place="below"] {
+    --line-size: min(calc((100vw - 48px) / 12.2), 2.75rem);
+
+    top: auto;
+    bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .ending-row[data-cut="wide"] {
+    display: none;
+  }
+
+  .ending-row[data-cut="narrow"] {
+    display: block;
+  }
+}
+
+/* ---------------------------------------------------------- the years --- */
+
+/* In the corner the year has had all along, and now part of the picture. */
+.ending-year {
+  position: absolute;
+  bottom: calc(var(--edge-y) - 1.25rem + env(safe-area-inset-bottom, 0px));
+  left: calc(var(--edge) - 1.75rem + env(safe-area-inset-left, 0px));
+  margin: 0;
+  padding: 1rem 1.75rem;
+  background: radial-gradient(closest-side, rgb(4 4 4 / 0.7), rgb(4 4 4 / 0.5) 56%, transparent);
+  font-size: clamp(2.5rem, 3.5vw, 4.5rem);
+  font-stretch: 125%;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The open cut of the figures is wider than the one the cells were measured for. */
+.ending-year .digit {
+  width: 0.72em;
+}
+
+.passing-star {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  background: radial-gradient(closest-side, rgb(4 4 4 / 0.8), rgb(4 4 4 / 0.62) 60%, transparent);
+  font-size: 1.0625rem;
+  font-weight: 450;
+  line-height: 1.25;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+
+/* ------------------------------------------------------------- credits --- */
+
+.credits {
+  /* The same lengths as `.opening`: the film closes on the frame it opened with. */
+  --name-size: clamp(3.25rem, 7.6vw, 8.5rem);
+  --role-gap: 1.25rem;
+  --role-height: 1.625rem;
+  /* The axis: roles end before it, names begin on it. */
+  --axis: var(--opening-text-x);
+  --gutter: 2rem;
+  /* What stands along the bottom, and has to stay clear of the words. */
+  --standing: calc(var(--edge-y) + 3.25rem);
+  /* How gradually they go dark before they reach it. */
+  --fade: 4.5rem;
+
+  position: absolute;
+  inset: 0;
+}
+
+.credits-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-top: var(--opening-text-y);
+  padding-bottom: calc(var(--standing) + 5rem);
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--fade),
+    #000 calc(100% - var(--standing) - var(--fade)),
+    transparent calc(100% - var(--standing) - 0.75rem)
+  );
+  touch-action: pan-y;
+}
+
+.credits-title {
+  padding-left: var(--opening-text-x);
+}
+
+.credits-group {
+  margin: 0;
+  padding-top: 2.75rem;
+}
+
+.credits-list > .credits-group:first-of-type {
+  padding-top: 4rem;
+}
+
+.credits-row {
+  display: grid;
+  grid-template-columns: calc(var(--axis) - var(--gutter)) minmax(0, 28rem);
+  column-gap: var(--gutter);
+}
+
+.credits-row + .credits-row {
+  margin-top: 1.375rem;
+}
+
+.credits-row dt {
+  color: var(--color-muted);
+  font-size: 1.0625rem;
+  line-height: 1.625rem;
+  text-align: right;
+  text-wrap: balance;
+}
+
+.credits-row dd {
+  grid-column: 2;
+  margin: 0;
+}
+
+.credits-row dd + dd {
+  margin-top: 0.75rem;
+}
+
+.credits-who {
+  font-size: 1.1875rem;
+  font-stretch: 112%;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.625rem;
+  text-wrap: balance;
+}
+
+.credits-what {
+  color: var(--color-muted);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/*
+ * So many links that each may only be as bright as the words it stands in. The padding is
+ * for whoever has to hit one: on a word in a line it does not move the line.
+ */
+.credits-what .link-inline {
+  padding-block: 0.25rem;
+  color: inherit;
+}
+
+.credits-author {
+  padding-block: 0.25rem;
+  background: linear-gradient(currentColor 0 0) left 100% / 0 1px no-repeat content-box;
+  transition: background-size 420ms var(--ease-expose);
+}
+
+@media (hover: hover) {
+  .credits-what .link-inline:hover {
+    color: var(--color-ink);
+  }
+
+  .credits-author:hover {
+    background-size: 100% 1px;
+  }
+}
+
+.credits-actions {
+  position: absolute;
+  right: calc(var(--edge) + 220px + 1.5rem);
+  bottom: calc(var(--edge-y) - 9px + env(safe-area-inset-bottom, 0px));
+  left: var(--edge);
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.credits-copy {
+  min-width: 7.25rem;
+}
+
+.credits-again {
+  min-height: 44px;
+  margin-left: 0.75rem;
+}
+
+/* What it all leads on to, on the axis of the credits. */
+.credits-question {
+  position: absolute;
+  left: calc(var(--axis) - var(--edge));
+  min-height: 44px;
+  font-size: clamp(1.375rem, 1.1rem + 0.7vw, 2rem);
+  font-stretch: 112%;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+/*
+ * With room for two, the name keeps its place on the right and everyone else stands
+ * where the stars were, a line each, so that nobody has to scroll to be thanked.
+ */
+@media (min-width: 1180px) and (min-height: 521px) {
+  .credits-scroll {
+    display: grid;
+    grid-template-columns: var(--axis) minmax(0, 1fr);
+    padding-top: 0;
+    padding-bottom: var(--standing);
+  }
+
+  .credits-title {
+    position: sticky;
+    top: var(--opening-text-y);
+    grid-row: 1;
+    grid-column: 2;
+    align-self: start;
+    padding-left: 0;
+    margin-top: var(--opening-text-y);
+  }
+
+  .credits-list {
+    grid-row: 1;
+    grid-column: 1;
+    align-self: center;
+    padding: var(--fade) 3rem var(--fade) var(--edge);
+  }
+
+  .credits-group,
+  .credits-list > .credits-group:first-of-type {
+    padding-top: 0;
+  }
+
+  .credits-group + .credits-group {
+    padding-top: 1.75rem;
+  }
+
+  .credits-row {
+    grid-template-columns: 11.5rem minmax(0, 1fr);
+    column-gap: 1.5rem;
+  }
+
+  .credits-row + .credits-row {
+    margin-top: 0.5rem;
+  }
+
+  .credits-row dt,
+  .credits-who {
+    font-size: 0.9375rem;
+    line-height: 1.5rem;
+  }
+
+  .credits-row dd {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.75rem;
+    align-items: baseline;
+  }
+
+  .credits-row dd + dd {
+    margin-top: 0;
+  }
+
+  .credits-what {
+    font-size: 0.8125rem;
+    line-height: 1.5rem;
+  }
+}
+
+/* Without the width for both, the question stands above the rest and the names above it. */
+@media (max-width: 1179px) and (min-width: 900px) {
+  .credits {
+    --standing: calc(var(--edge-y) + 6.75rem);
+  }
+
+  .credits-question {
+    bottom: 3.25rem;
+    left: 0;
+  }
+}
+
+@media (max-width: 899px) {
+  .credits {
+    --standing: 11.25rem;
+    --gutter: 1rem;
+  }
+
+  .credits-scroll {
+    padding-right: 24px;
+    padding-left: 24px;
+  }
+
+  .credits-title {
+    padding-left: calc(var(--opening-text-x) - 24px);
+  }
+
+  .credits-row {
+    grid-template-columns: minmax(0, 7.25rem) minmax(0, 1fr);
+  }
+
+  .credits-row dt {
+    font-size: 0.9375rem;
+  }
+
+  .credits-who {
+    font-size: 1.0625rem;
+  }
+
+  /* The last row ends before the ring of the sound control. */
+  .credits-actions {
+    right: 24px;
+    bottom: calc(15px + env(safe-area-inset-bottom, 0px));
+    left: 24px;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .credits-actions .button {
+    padding: 0 1rem;
+  }
+
+  .credits-copy {
+    min-width: 6.75rem;
+  }
+
+  .credits-cv {
+    order: 2;
+  }
+
+  .credits-again {
+    order: 3;
+    margin-left: 0;
+  }
+
+  .credits-question {
+    position: static;
+    order: -1;
+    flex-basis: 100%;
+  }
+}
+
+/* A small phone: the question joins the last row, or the role would be under it. */
+@media (max-width: 899px) and (orientation: portrait) and (max-height: 739px) {
+  .credits {
+    --standing: 7.25rem;
+    --fade: 1rem;
+  }
+
+  .credits-again {
+    order: 1;
+  }
+
+  .credits-question {
+    order: 3;
+    flex-basis: auto;
+    margin-left: 0.5rem;
+    font-size: 0.875rem;
+    font-stretch: 100%;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+}
+
+/* A phone on its side: everything there is to do in one row, and an axis nearer the middle. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .credits {
+    --name-size: 12dvh;
+    --role-gap: 0.75rem;
+    --standing: 4.25rem;
+    --fade: 1.5rem;
+  }
+
+  .credits-scroll {
+    padding-right: max(24px, env(safe-area-inset-right, 0px));
+    padding-left: 0;
+  }
+
+  .credits-title {
+    padding-left: var(--opening-text-x);
+  }
+
+  .credits-row {
+    grid-template-columns: calc(38vw - 1rem) minmax(0, 1fr);
+  }
+
+  .credits-actions {
+    right: calc(24px + 44px + 1rem + env(safe-area-inset-right, 0px));
+    left: max(24px, env(safe-area-inset-left, 0px));
+    flex-wrap: nowrap;
+  }
+
+  .credits-actions .button {
+    padding: 0 0.875rem;
+  }
+
+  .credits-question {
+    position: static;
+    order: 4;
+    flex-basis: auto;
+    margin-left: auto;
+    font-size: 1rem;
+  }
+}
+
+@media (max-height: 520px) and (max-width: 719px) and (orientation: landscape) {
+  .credits {
+    --standing: 7.25rem;
+  }
+
+  .credits-actions {
+    flex-wrap: wrap;
+  }
+
+  .credits-question {
+    margin-left: 0;
+  }
+}

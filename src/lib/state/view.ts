@@ -23,7 +23,7 @@ export interface ViewIntent {
   /** Desired orbit angles around the focused star. */
   yaw: number;
   pitch: number;
-  /** Extra dolly applied to the base distance, in world units. */
+  /** How far the visitor has pulled back, or leaned in below 0. The rig scales it. */
   dolly: number;
   /** Pointer position in normalised device coordinates, for parallax. */
   pointerX: number;
@@ -54,11 +54,4 @@ export function orbitBy(deltaX: number, deltaY: number, now: number): void {
 export function dollyBy(delta: number, now: number): void {
   viewIntent.dolly = clamp(viewIntent.dolly + delta, -6, 18);
   viewIntent.lastInteraction = now;
-}
-
-/** Ease the orbit back towards the neutral pose after a flight. */
-export function relaxOrbit(factor: number): void {
-  viewIntent.yaw *= factor;
-  viewIntent.pitch *= factor;
-  viewIntent.dolly *= factor;
 }

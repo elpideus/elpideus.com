@@ -8,59 +8,57 @@
  *
  * One entity is declared once and referenced by `@id` everywhere else, which is
  * what lets Google merge the pages into a single person rather than nine
- * unrelated documents.
+ * unrelated documents in three languages.
+ *
+ * Only what the site itself says is said here. That rules out what the richest results
+ * would need, such as a rating of his software: nobody has rated it.
  */
 
-import { CHANNEL } from "@/lib/content/studio";
-import { CONTACT } from "@/lib/content/contact";
-import { KIT } from "@/lib/content/kit";
-import { PROFILE } from "@/lib/content/profile";
-import { PROJECTS, ProjectLinkKind, ProjectStatus, type Project } from "@/lib/content/projects";
+import { KIT_ITEMS, KitGroup } from "@/lib/content/kit";
 import { SITE, SOCIALS } from "@/lib/content/links";
+import { PROFILE } from "@/lib/content/profile";
+import { ProjectKind, ProjectLinkKind, ProjectStatus, type Project } from "@/lib/content/projects";
+import { copyIn, pagesIn } from "@/lib/content/server";
+import { CHANNEL } from "@/lib/content/studio";
 import { getStar, starByRef } from "@/lib/graph/nodes";
 import { StarDepth, StarId } from "@/lib/graph/types";
+import { DEFAULT_LANGUAGE, LANGUAGES, Language } from "@/lib/i18n/language";
+
+import { absolute } from "./addresses";
 import { starPageCopy } from "./pages";
-import { ORIGIN_PATH, starPath } from "./routes";
+import { previewOf } from "./previews";
+import { REVISED } from "./revised";
+import { starPath } from "./routes";
 
 /** A JSON-LD node. Values are whatever `JSON.stringify` accepts. */
 export type JsonLdNode = Record<string, unknown>;
 
-/** Stable identifiers, so every page points at the same entities. */
+/** Stable identifiers, the same in every language, so every page points at the same entities. */
 export const PERSON_ID = `${SITE.url}/#person`;
 export const WEBSITE_ID = `${SITE.url}/#website`;
 
-/** Absolute URL for a path on this site. */
-export function absolute(path: string): string {
-  return path === ORIGIN_PATH ? SITE.url : `${SITE.url}${path}`;
-}
+/** Chinese is left out: he is learning it. */
+const SPEAKS: readonly Language[] = [Language.Italian, Language.English, Language.Romanian];
 
-/** Everything the person is credibly an expert in, taken from the toolkit. */
-function knowsAbout(): readonly string[] {
-  const tools = KIT.flatMap((section) => section.items);
-  return [
-    "Full stack web development",
-    "Front end architecture",
-    "User interface design",
-    "Video editing",
-    ...tools,
-  ];
-}
+/** A server to join and a mail address are not pages about him. */
+const NOT_PROFILES: readonly string[] = ["https://discord.gg", "mailto:"];
 
-export function personNode(): JsonLdNode {
+export function personNode(language: Language): JsonLdNode {
+  const copy = copyIn(language);
   return {
     "@type": "Person",
     "@id": PERSON_ID,
     name: PROFILE.name,
-    alternateName: ["elpideus", "Stefan Cucoranu"],
+    givenName: PROFILE.firstName,
+    familyName: PROFILE.lastName,
+    alternateName: [PROFILE.handle, "Stefan Cucoranu"],
     url: SITE.url,
-    mainEntityOfPage: SITE.url,
-    image: `${SITE.url}/opengraph-image`,
-    jobTitle: PROFILE.role,
-    description: PROFILE.lede,
+    image: absolute(previewOf(StarId.Sirius, language).url),
+    jobTitle: copy.profile.role,
+    description: copy.profile.lede,
     email: `mailto:${PROFILE.email}`,
-    knowsLanguage: ["Italian", "English", "Romanian", "Mandarin Chinese"],
-    knowsAbout: knowsAbout(),
-    nationality: { "@type": "Country", name: "Italy" },
+    knowsLanguage: SPEAKS,
+    knowsAbout: [...pagesIn(language).labels.crafts, ...Object.values(KIT_ITEMS).flat()],
     homeLocation: {
       "@type": "Place",
       address: {
@@ -71,99 +69,92 @@ export function personNode(): JsonLdNode {
       },
     },
     // The site says he is open to work, so the graph should say it too.
-    seeks: {
-      "@type": "Demand",
-      name: CONTACT.availability,
-    },
-    sameAs: SOCIALS.filter((link) => link.href.startsWith("https://")).map((link) => link.href),
+    seeks: { "@type": "Demand", name: copy.contact.availability },
+    sameAs: SOCIALS.map(({ href }) => href).filter(
+      (href) => !NOT_PROFILES.some((start) => href.startsWith(start)),
+    ),
   };
 }
 
-export function websiteNode(): JsonLdNode {
+function websiteNode(language: Language): JsonLdNode {
   return {
     "@type": "WebSite",
     "@id": WEBSITE_ID,
     url: SITE.url,
-    name: "elpideus",
-    alternateName: SITE.title,
-    description: SITE.description,
-    inLanguage: "en",
-    publisher: { "@id": PERSON_ID },
+    name: SITE.name,
+    alternateName: PROFILE.name,
+    description: pagesIn(language).site,
+    inLanguage: LANGUAGES.map(({ id }) => id),
     author: { "@id": PERSON_ID },
-    copyrightHolder: { "@id": PERSON_ID },
+    publisher: { "@id": PERSON_ID },
     license: "https://www.gnu.org/licenses/gpl-3.0.html",
   };
 }
 
-/** Schema type that fits a project, judged by what it links out to. */
+const CODE: ReadonlySet<string> = new Set([...KIT_ITEMS[KitGroup.Languages], "Pine Script"]);
+
+const linkTo = (project: Project, kind: ProjectLinkKind) =>
+  project.links.find((link) => link.kind === kind)?.href;
+
+/**
+ * What a project is. Open source is described by its source, which can be checked.
+ * `SoftwareApplication` would fit some of them better and is avoided on purpose: Google
+ * takes it for an entry in a shop and reports the missing price and ratings as errors.
+ */
 function projectType(project: Project): string {
-  if (project.links.some((link) => link.kind === ProjectLinkKind.Website)) return "WebSite";
-  if (project.links.some((link) => link.kind === ProjectLinkKind.Repository)) {
-    return "SoftwareApplication";
-  }
-  return "CreativeWork";
+  if (linkTo(project, ProjectLinkKind.Repository)) return "SoftwareSourceCode";
+  return project.kind === ProjectKind.Website ? "WebSite" : "CreativeWork";
 }
 
-export function projectNode(project: Project): JsonLdNode {
-  // Satellites carry the project slug in `ref`, which is the join between the
-  // two datasets.
-  const star = starByRef(project.slug);
-  const url = absolute(starPath(star ? star.id : StarId.Betelgeuse));
+/** Its own page. Every project has a star, and one that lost it is still in the list. */
+function projectUrl({ slug }: Project, language: Language): string {
+  return absolute(starPath(starByRef(slug)?.id ?? StarId.Betelgeuse, language));
+}
 
-  const node: JsonLdNode = {
+function projectNode(project: Project, language: Language): JsonLdNode {
+  const url = projectUrl(project, language);
+  const repository = linkTo(project, ProjectLinkKind.Repository);
+  const languages = project.stack.filter((tool) => CODE.has(tool));
+
+  return {
     "@type": projectType(project),
-    "@id": `${url}#project`,
+    "@id": `${projectUrl(project, DEFAULT_LANGUAGE)}#project`,
     name: project.name,
-    url,
+    url: linkTo(project, ProjectLinkKind.Website) ?? url,
+    mainEntityOfPage: { "@id": `${url}#page` },
     description: project.summary,
     abstract: project.body.join(" "),
     author: { "@id": PERSON_ID },
     creator: { "@id": PERSON_ID },
+    dateCreated: project.from,
     keywords: project.stack.join(", "),
-    inLanguage: "en",
+    ...(repository && { codeRepository: repository, programmingLanguage: languages }),
+    ...(project.media.length > 0 && { image: project.media.map(({ src }) => absolute(src)) }),
+    ...(project.links.length > 0 && { sameAs: project.links.map(({ href }) => href) }),
+    ...(project.client && { sponsor: { "@type": "Person", name: project.client } }),
+    ...(project.status === ProjectStatus.Shipped && { creativeWorkStatus: "Published" }),
   };
-
-  if (projectType(project) === "SoftwareApplication") {
-    node.applicationCategory = "DeveloperApplication";
-    node.operatingSystem = "Any";
-  }
-  if (project.media.length > 0) {
-    node.image = project.media.map((item) => `${SITE.url}${item.src}`);
-  }
-  if (project.links.length > 0) {
-    node.sameAs = project.links.map((link) => link.href);
-  }
-  if (project.client) {
-    node.sponsor = { "@type": "Person", name: project.client };
-  }
-  if (project.status === ProjectStatus.Shipped) {
-    node.creativeWorkStatus = "Published";
-  }
-  return node;
 }
 
-/** Trail from the origin to a star, so results show a readable path. */
-function breadcrumbNode(id: StarId): JsonLdNode {
-  const star = getStar(id);
-  const trail: StarId[] = [];
-  if (star.parent) trail.push(star.parent);
-  trail.push(id);
-
-  const items = [
-    { name: "Home", item: SITE.url },
+/** Trail from the origin to a star, so results show a readable path. The origin has none. */
+function breadcrumbNode(id: StarId, language: Language): JsonLdNode | null {
+  if (id === StarId.Sirius) return null;
+  const copy = copyIn(language);
+  const { parent } = getStar(id);
+  const trail = [parent, id].filter((step): step is StarId => Boolean(step) && step !== StarId.Sirius);
+  const steps = [
+    { name: pagesIn(language).labels.home, item: absolute(starPath(StarId.Sirius, language)) },
     ...trail.map((step) => ({
-      name: getStar(step).section,
-      item: absolute(starPath(step)),
+      name: copy.star(step).section,
+      item: absolute(starPath(step, language)),
     })),
   ];
-
   return {
     "@type": "BreadcrumbList",
-    itemListElement: items.map((entry, index) => ({
+    itemListElement: steps.map((step, index) => ({
       "@type": "ListItem",
       position: index + 1,
-      name: entry.name,
-      item: entry.item,
+      ...step,
     })),
   };
 }
@@ -186,67 +177,88 @@ function pageType(id: StarId): string {
   }
 }
 
+/** The list on the projects page. Each project is described in full on its own page. */
+function projectListNode(url: string, language: Language): JsonLdNode {
+  const { projects } = copyIn(language);
+  return {
+    "@type": "ItemList",
+    "@id": `${url}#projects`,
+    name: pagesIn(language).labels.projectsBy(PROFILE.name),
+    numberOfItems: projects.length,
+    itemListElement: projects.map((project, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: project.name,
+      url: projectUrl(project, language),
+    })),
+  };
+}
+
+/** The video the studio plays. */
+function reelNode(url: string, language: Language): JsonLdNode {
+  const { id, href, title, published, duration } = CHANNEL.featuredVideo;
+  return {
+    "@type": "VideoObject",
+    "@id": `${url}#video`,
+    name: title,
+    description: pagesIn(language).labels.reel,
+    thumbnailUrl: `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`,
+    uploadDate: published,
+    duration,
+    url: href,
+    embedUrl: `https://www.youtube-nocookie.com/embed/${id}`,
+    author: { "@id": PERSON_ID },
+  };
+}
+
 /**
  * The full graph for one star's page: the page itself, the person, the site,
  * and whatever the star holds.
  */
-export function starGraph(id: StarId): JsonLdNode {
-  const star = getStar(id);
-  const copy = starPageCopy(id);
-  const url = absolute(starPath(id));
+export function starGraph(id: StarId, language: Language): JsonLdNode {
+  const { title, description } = starPageCopy(id, language);
+  const url = absolute(starPath(id, language));
+  const type = pageType(id);
 
   const page: JsonLdNode = {
-    "@type": pageType(id),
+    "@type": type,
     "@id": `${url}#page`,
     url,
-    name: copy.title,
-    description: copy.description,
+    name: title,
+    description,
     isPartOf: { "@id": WEBSITE_ID },
     about: { "@id": PERSON_ID },
-    inLanguage: "en",
-    primaryImageOfPage: `${SITE.url}/opengraph-image`,
-    breadcrumb: breadcrumbNode(id),
+    inLanguage: language,
+    dateModified: REVISED,
+    primaryImageOfPage: absolute(previewOf(id, language).url),
   };
+  const breadcrumb = breadcrumbNode(id, language);
+  if (breadcrumb) page.breadcrumb = breadcrumb;
+  if (type === "ProfilePage") page.mainEntity = { "@id": PERSON_ID };
 
-  if (pageType(id) === "ProfilePage") {
-    page.mainEntity = { "@id": PERSON_ID };
-  }
-
-  const graph: JsonLdNode[] = [page, personNode(), websiteNode()];
+  const graph: JsonLdNode[] = [page, personNode(language), websiteNode(language)];
 
   if (id === StarId.Betelgeuse) {
-    graph.push({
-      "@type": "ItemList",
-      "@id": `${url}#projects`,
-      name: "Projects by Stefan Narcis Cucoranu",
-      numberOfItems: PROJECTS.length,
-      itemListElement: PROJECTS.map((project, index) => ({
-        "@type": "ListItem",
-        position: index + 1,
-        url: absolute(`/projects/${project.slug}`),
-        name: project.name,
-      })),
-    });
-    graph.push(...PROJECTS.map(projectNode));
+    page.mainEntity = { "@id": `${url}#projects` };
+    graph.push(projectListNode(url, language));
   }
-
-  if (star.depth === StarDepth.Satellite && star.ref) {
-    const project = PROJECTS.find((entry) => entry.slug === star.ref);
-    if (project) {
-      page.mainEntity = { "@id": `${url}#project` };
-      graph.push(projectNode(project));
-    }
-  }
-
   if (id === StarId.Rigel) {
-    graph.push({
-      "@type": "ProfilePage",
-      "@id": `${url}#channel`,
-      name: `${CHANNEL.name} on YouTube`,
-      url: CHANNEL.href,
-      about: { "@id": PERSON_ID },
-    });
+    page.video = { "@id": `${url}#video` };
+    graph.push(reelNode(url, language));
+  }
+
+  const { depth, ref } = getStar(id);
+  const project = depth === StarDepth.Satellite ? copyIn(language).projectOf(ref) : undefined;
+  if (project) {
+    const node = projectNode(project, language);
+    page.mainEntity = { "@id": node["@id"] };
+    graph.push(node);
   }
 
   return { "@context": "https://schema.org", "@graph": graph };
+}
+
+/** As the text of a script element, which one stray `<` in a sentence would otherwise close. */
+export function scriptOf(node: JsonLdNode): string {
+  return JSON.stringify(node).replaceAll("<", "\\u003c");
 }

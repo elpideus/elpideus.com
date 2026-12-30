@@ -1,31 +1,23 @@
 "use client";
 
 /**
- * Custom cursor state.
+ * What the native cursor should look like over the sky.
  *
- * Kept outside React for the same reason as the view intent: the cursor changes
- * often and nothing else in the tree cares. Components that need it subscribe
- * imperatively.
+ * The visitor's own cursor is always the one on screen. A canvas cannot give a
+ * star drawn inside it a cursor of its own though, so whoever knows what is under
+ * the pointer names it here, and `globals.css` turns the name into a hand.
  */
 
-/** What the cursor is currently pointing at. */
 export enum CursorMode {
-  /** Free space. Reticle with a soft ring. */
+  /** Open sky. */
   Default = "default",
-  /** Over a star. The reticle locks on. */
+  /** Over something that can be chosen. */
   Target = "target",
-  /** Over ordinary interactive chrome such as a button or a link. */
-  Interactive = "interactive",
-  /** Dragging the view around. */
+  /** Turning the view. */
   Grabbing = "grabbing",
-  /** Over text input. */
-  Text = "text",
 }
 
-type CursorListener = (mode: CursorMode) => void;
-
 let currentMode: CursorMode = CursorMode.Default;
-const listeners = new Set<CursorListener>();
 
 export function getCursorMode(): CursorMode {
   return currentMode;
@@ -34,10 +26,5 @@ export function getCursorMode(): CursorMode {
 export function setCursorMode(mode: CursorMode): void {
   if (mode === currentMode) return;
   currentMode = mode;
-  for (const listener of listeners) listener(mode);
-}
-
-export function subscribeCursor(listener: CursorListener): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  document.documentElement.dataset.cursor = mode;
 }

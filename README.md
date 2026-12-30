@@ -8,11 +8,15 @@ Live at [elpideus.com](https://elpideus.com).
 
 ## What is in here
 
-- A WebGL scene (three.js through React Three Fiber): an infinite starfield, an animated nebula
-  shell, constellation links and nine section stars with six project satellites.
-- A DOM overlay carrying every readable word, anchored to the projected position of the star it
-  belongs to, so content orbits its star while staying selectable and accessible.
-- A curriculum generated on demand as an ATS friendly PDF from the same content the site uses.
+- A WebGL sky (three.js): a photograph of the Milky Way, nine section
+  stars with eight project satellites, their companions and the lines between them.
+- A DOM layer carrying every readable word, so it stays selectable and accessible.
+- A separate build for phones and tablets.
+- English, Italian and Romanian, each with its own addresses, changed on the spot without loading
+  the sky again.
+- An eclipse that reports real loading and waits for a click, optional sound, an ending, and
+  [Your star](https://elpideus.com/your-star): the star whose light left the year you were born.
+- A curriculum generated as an ATS friendly PDF, in the same three languages.
 - Live YouTube statistics that fall back silently to static values when the API is unavailable.
 - A documentation site in `docs/`, built with Astro Starlight.
 
@@ -33,28 +37,32 @@ the site still runs, with static numbers and a contact form that points at email
 
 ## Controls
 
-| Gesture | Result |
+On a desktop. On a phone or tablet the page scrolls, and taps fly.
+
+| Input | Result |
 | --- | --- |
-| Scroll | Travel to the next or previous star |
-| Drag | Orbit the view in three dimensions |
+| Scroll | Read the scene, then travel to the next or previous one |
+| Drag | Orbit the star |
 | Shift, control or command plus scroll | Move closer or further |
-| Click a star | Jump straight to it |
-| Scroll over a projection strip | Scroll through the project images |
-| Previous and next controls | Step through the images by clicking |
-| Click a projection | Open it full size in the viewer |
-| Drag a window header | Move the waypoint panel or the image viewer |
-| Double click the header, or Recentre | Send the window back beside its star |
-| Arrows, page keys, space, home, end | Keyboard equivalents |
-| Escape | Return from a project satellite to its parent |
+| Click a star | Fly to it |
+| Left and right arrows, home, end | Change scene |
+| Up and down arrows, page keys, space | Read, then travel |
+| `M` | The whole map |
+| Escape | Leave the ending or the map, or go from a project to its parent |
+
+Sound is off until you ask for it, at the opening or with the control in the corner.
 
 ## Structure
 
 ```
-src/app          Next.js App Router: the page, API routes, metadata
-src/components   canvas/ (WebGL), overlay/ (chrome), sections/ (panels), ui/ (primitives)
-src/lib          graph/ (the map), content/ (all copy), state/, three/, hooks/, cv/
+src/app          Next.js App Router: the pages, API routes, metadata
+src/components   canvas/ (WebGL), overlay/, sections/, ui/, mobile/, opening/, sound/,
+                 ending/, your-star/, language/, seo/, lost/
+src/lib          graph/ (the map), content/ (facts, and words per language), i18n/, state/,
+                 three/, audio/, hooks/, seo/, cv/
+scripts          previews.mjs, seo.mjs, favicon.mjs
 docs             Astro Starlight documentation
-public/media     Project imagery
+public           media/ (projects), sky/, eclipse/, audio/, brand/
 ```
 
 Deeper explanations live in [`docs/`](./docs). Contributor and agent notes live in
@@ -62,7 +70,7 @@ Deeper explanations live in [`docs/`](./docs). Contributor and agent notes live 
 
 ## Stack
 
-Next.js 16, React 19, TypeScript, three.js with React Three Fiber, drei and postprocessing,
+Next.js 16, React 19, TypeScript, three.js,
 Zustand, Tailwind CSS v4, `@react-pdf/renderer`, Astro Starlight.
 
 ## License

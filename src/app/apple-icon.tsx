@@ -29,7 +29,6 @@ export default async function AppleIcon() {
           background: "#05040a",
         }}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={`data:image/svg+xml;base64,${mark}`} width={180} height={180} alt="" />
       </div>
     ),

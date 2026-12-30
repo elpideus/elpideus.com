@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Device tilt, turned into two numbers the rest of the mobile build can use.
+ * Device tilt, turned into two numbers the phone build can use.
  *
  * Two sensors can supply it. `deviceorientation` is the good one, but a browser
  * only fires it when the hardware can be fused into a pose, which takes a
@@ -11,31 +11,30 @@
  * together and the first one to speak owns the stream; orientation may take it
  * over from motion later, never the other way round.
  *
- * The sensor is always on. It arms itself as soon as the mobile build mounts,
- * and where the platform gates it behind a gesture, iOS being the only one, it
- * waits for the first touch and arms then. The first sample becomes the neutral
- * pose, so however the phone is being held at that moment counts as level.
- * Reduced motion is the one thing that keeps it off.
+ * Where the browser just answers, the sensor is on from the start. Where it asks
+ * the visitor first, which only iOS does, nothing is asked until they tap the words
+ * that offer it: a question about motion sensors must never be the first thing this
+ * site says. Everything is complete without it. The first sample becomes the neutral
+ * pose, so however the phone is being held at that moment counts as level. Reduced
+ * motion keeps it off.
  *
- * Values are published two ways: into `telemetry` for the canvas, which reads
- * them inside `useFrame`, and onto the root element as `--tilt-x` and
- * `--tilt-y` in degrees, which is how the DOM chrome leans without a single
- * React render.
+ * The values are published in `telemetry`, for the camera and for the title in view.
  */
 
 import { useEffect } from "react";
 
+import { subscribeFlight } from "@/lib/state/flight";
 import { TiltStatus, telemetry, useMobileUi } from "@/lib/state/mobile";
 import { clamp, damp } from "@/lib/three/math";
 
 /** Beyond this much rotation the effect is already at full strength. */
 const RANGE_DEG = 22;
 /** How far the camera leans at full tilt, in radians. */
-const CAMERA_TILT = 0.085;
-/** How far the DOM chrome leans at full tilt, in degrees. */
-const CHROME_TILT = 5;
+export const CAMERA_TILT = 0.085;
 /** A device that never reports a sample within this long has no sensor. */
 const SAMPLE_TIMEOUT_MS = 1200;
+/** How long a phone that may ask first is given to answer without being asked. */
+const ASK_AFTER_MS = 600;
 /** How often to re-register after silence, and how many times to bother. */
 const RETRY_MS = 2000;
 const RETRY_LIMIT = 20;
@@ -55,7 +54,7 @@ const GRAVITY_FLOOR = 1.5;
 
 /** Raw, unsmoothed target in the -1..1 range, written by the sensor. */
 const target = { x: 0, y: 0 };
-/** Smoothed value, written by the animation frame loop. */
+/** Smoothed value, written once per frame of the canvas. */
 const current = { x: 0, y: 0 };
 
 let neutral: { beta: number; gamma: number } | null = null;
@@ -63,6 +62,7 @@ let source: TiltSource | null = null;
 let gravity: { x: number; y: number; z: number } | null = null;
 let listening = false;
 let sampleTimer = 0;
+let askTimer = 0;
 let retries = 0;
 
 /**
@@ -89,6 +89,7 @@ function applyPose(beta: number, gamma: number, from: TiltSource): void {
   }
 
   window.clearTimeout(sampleTimer);
+  window.clearTimeout(askTimer);
   retries = 0;
   useMobileUi.getState().setTilt(TiltStatus.Live);
 
@@ -107,7 +108,14 @@ function applyPose(beta: number, gamma: number, from: TiltSource): void {
 }
 
 function handleOrientation(event: DeviceOrientationEvent): void {
-  if (event.beta === null || event.gamma === null) return;
+  if (event.beta === null || event.gamma === null) {
+    // One empty event is how a browser says that there is no sensor to ask about.
+    if (!listening && useMobileUi.getState().tilt !== TiltStatus.Live) {
+      window.clearTimeout(askTimer);
+      useMobileUi.getState().setTilt(TiltStatus.Unsupported);
+    }
+    return;
+  }
   applyPose(event.beta, event.gamma, "orientation");
 }
 
@@ -232,6 +240,8 @@ export async function enableTilt(): Promise<TiltStatus> {
   source = null;
   gravity = null;
   listening = true;
+  // Again from the start, for a browser that turned the first listener away.
+  detachSensors();
   attachSensors();
 
   retries = 0;
@@ -249,8 +259,8 @@ export async function enableTilt(): Promise<TiltStatus> {
  * even once DevTools starts emulating one. Re-registering is the only way to
  * ask again, so silence is retried on a slow timer rather than treated as
  * final. On a real phone the first sample lands immediately and none of this
- * runs. The readout says no sensor in the meantime, and any sample at all flips
- * it back to live.
+ * runs. The status says there is no sensor in the meantime, and any sample at all
+ * flips it back to live.
  */
 function waitForSample(delay: number): void {
   window.clearTimeout(sampleTimer);
@@ -269,9 +279,10 @@ function waitForSample(delay: number): void {
 }
 
 /** Stops listening and eases everything back to level. */
-export function disableTilt(): void {
+function disableTilt(): void {
   window.clearTimeout(sampleTimer);
-  if (listening) detachSensors();
+  window.clearTimeout(askTimer);
+  detachSensors();
   listening = false;
   neutral = null;
   source = null;
@@ -282,141 +293,71 @@ export function disableTilt(): void {
 }
 
 /** Starts the silence retries over, for a moment worth a fresh attempt. */
-export function retrySamples(): void {
+function retrySamples(): void {
   if (!listening || useMobileUi.getState().tilt === TiltStatus.Live) return;
   retries = 0;
   waitForSample(RETRY_MS);
 }
 
-/** True while the sensor is attached. */
-export function tiltIsLive(): boolean {
-  return listening;
+/** Whether this browser may want a tap before it answers. Only iOS really does. */
+function isGated(): boolean {
+  const sensors = [
+    typeof DeviceOrientationEvent === "undefined" ? null : DeviceOrientationEvent,
+    typeof DeviceMotionEvent === "undefined" ? null : DeviceMotionEvent,
+  ];
+  return sensors.some(
+    (sensor) => sensor !== null && typeof (sensor as OrientationPermissionApi).requestPermission === "function",
+  );
 }
 
 /**
- * Events Safari counts as user activation. `pointerdown` is deliberately not in
- * the list: it fires first but does not activate, so parking the request on it
- * would spend the gesture and get the call thrown out. A finger lifting after a
- * scroll fires `touchend`, so simply reading the page is enough.
- */
-const GESTURES = ["touchend", "click", "keydown"] as const;
-
-/** How many gestures to spend before giving up on an unarmed sensor. */
-const ARM_ATTEMPTS = 4;
-
-/**
- * Arms the sensor without any visitor action.
+ * Keeps the tilt running. Mount once, high in the phone build.
  *
- * The attempt is made immediately, which is all a platform without a permission
- * gate needs, and gesture listeners are parked behind it either way. On iOS they
- * are how the request finally gets asked, since Safari only honours it inside an
- * activating event; everywhere else they are insurance, so that if the immediate
- * attempt somehow left the sensor unattached, the first scroll or tap repairs it
- * rather than the visitor having to find something to press.
- */
-function armTilt(): () => void {
-  void enableTilt();
-
-  let attempts = 0;
-  let attached = false;
-
-  const onGesture = () => {
-    detach();
-    if (listening) return;
-    attempts += 1;
-    void enableTilt().then((status) => {
-      if (status !== TiltStatus.Live && attempts < ARM_ATTEMPTS) attach();
-    });
-  };
-
-  const attach = () => {
-    if (attached) return;
-    attached = true;
-    for (const name of GESTURES) {
-      window.addEventListener(name, onGesture, { once: true, passive: true });
-    }
-  };
-
-  const detach = () => {
-    attached = false;
-    for (const name of GESTURES) window.removeEventListener(name, onGesture);
-  };
-
-  attach();
-  return detach;
-}
-
-/**
- * Owns the smoothing loop and arms the sensor. Mount once, high in the mobile
- * tree. The loop runs whether or not the sensor is on, because reduced motion
- * switching it off has to glide back to level rather than snap.
+ * It has no clock of its own: the smoothing moves with the frames of the canvas, which
+ * is also the only thing that would show it, so a sky at rest costs nothing here.
  */
 export function useTiltEngine(): void {
   useEffect(() => {
-    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const root = document.documentElement;
-
-    let detachGestures = () => {};
-
-    const readMotion = () => {
-      telemetry.reducedMotion = motionQuery.matches;
-      if (motionQuery.matches) {
-        detachGestures();
-        detachGestures = () => {};
-        disableTilt();
-      } else if (!tiltIsLive()) {
-        detachGestures = armTilt();
+    const arm = () => {
+      if (listening) retrySamples();
+      else if (!isGated()) void enableTilt();
+      else if (useMobileUi.getState().tilt !== TiltStatus.Live) {
+        // Listening asks nobody anything. Chrome has the question and answers without it,
+        // so it is only still open where nothing has been heard for a moment.
+        attachSensors();
+        window.clearTimeout(askTimer);
+        askTimer = window.setTimeout(() => {
+          const ui = useMobileUi.getState();
+          if (ui.tilt === TiltStatus.Idle) ui.setTilt(TiltStatus.Gated);
+        }, ASK_AFTER_MS);
       }
     };
-    readMotion();
-    motionQuery.addEventListener("change", readMotion);
+
+    arm();
 
     // Coming back to the tab is a fair moment to start the retries over: the
     // visitor may have spent the time away turning a sensor on.
     const onVisible = () => {
-      if (document.visibilityState !== "visible" || telemetry.reducedMotion) return;
-      if (tiltIsLive()) retrySamples();
-      else detachGestures = armTilt();
+      if (document.visibilityState !== "visible") return;
+      if (useMobileUi.getState().tilt !== TiltStatus.Denied) arm();
     };
     document.addEventListener("visibilitychange", onVisible);
 
-    let frame = 0;
     let last = performance.now();
-
-    const tick = (now: number) => {
+    const stop = subscribeFlight(() => {
+      const now = performance.now();
       const delta = Math.min((now - last) / 1000, 0.1);
       last = now;
-
-      const wanted = telemetry.reducedMotion ? { x: 0, y: 0 } : target;
-      current.x = damp(current.x, wanted.x, 0.0008, delta);
-      current.y = damp(current.y, wanted.y, 0.0008, delta);
-
+      current.x = damp(current.x, target.x, 0.0008, delta);
+      current.y = damp(current.y, target.y, 0.0008, delta);
       telemetry.tiltX = current.x * CAMERA_TILT;
       telemetry.tiltY = current.y * CAMERA_TILT;
-
-      // Both forms are published: degrees for anything that rotates, and the
-      // raw fraction for anything that has to multiply a length or a percentage
-      // inside `calc`, which cannot be done with a degree value.
-      root.style.setProperty("--tilt-x", `${(current.x * CHROME_TILT).toFixed(3)}deg`);
-      root.style.setProperty("--tilt-y", `${(current.y * CHROME_TILT).toFixed(3)}deg`);
-      root.style.setProperty("--tilt-nx", current.x.toFixed(4));
-      root.style.setProperty("--tilt-ny", current.y.toFixed(4));
-
-      frame = window.requestAnimationFrame(tick);
-    };
-
-    frame = window.requestAnimationFrame(tick);
+    });
 
     return () => {
-      window.cancelAnimationFrame(frame);
-      motionQuery.removeEventListener("change", readMotion);
+      stop();
       document.removeEventListener("visibilitychange", onVisible);
-      detachGestures();
       disableTilt();
-      root.style.removeProperty("--tilt-x");
-      root.style.removeProperty("--tilt-y");
-      root.style.removeProperty("--tilt-nx");
-      root.style.removeProperty("--tilt-ny");
     };
   }, []);
 }

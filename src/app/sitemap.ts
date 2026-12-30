@@ -1,45 +1,45 @@
 import type { MetadataRoute } from "next";
 
-import { PROJECTS } from "@/lib/content/projects";
-import { SITE } from "@/lib/content/links";
+import { PROJECT_FACTS } from "@/lib/content/projects";
 import { JOURNEY, getStar, satellitesOf } from "@/lib/graph/nodes";
-import { StarDepth, StarId } from "@/lib/graph/types";
-import { absolute } from "@/lib/seo/jsonLd";
-import { starPath } from "@/lib/seo/routes";
+import { StarId } from "@/lib/graph/types";
+import { LANGUAGES, type Language } from "@/lib/i18n/language";
+import { absolute, translationsOf } from "@/lib/seo/addresses";
+import { REVISED } from "@/lib/seo/revised";
+import { curriculumPath, starPath, yourStarPath } from "@/lib/seo/routes";
 
 /**
- * One entry per star.
+ * One entry per page and language.
  *
  * The site is one continuous scene, but it is not one document: every star has
- * its own address, its own copy and its own social card, so every star belongs
- * here. Priority follows the journey, since the order the map walks is also the
- * order the sections matter in.
+ * its own address, its own copy and its own social card, so every star belongs here, and
+ * each entry names the same page in the other languages.
+ *
+ * There is no priority and no frequency. Search engines ignore both, and the one date they
+ * do read is only worth something while it is true (see `REVISED`).
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date();
-  const satellites = satellitesOf(StarId.Betelgeuse);
+  const inEveryLanguage = (pathIn: (language: Language) => string, images?: string[]) =>
+    LANGUAGES.map(({ id }) => ({
+      url: absolute(pathIn(id)),
+      lastModified: REVISED,
+      alternates: { languages: translationsOf(pathIn) },
+      ...(images?.length && { images }),
+    }));
 
-  const stars = [...JOURNEY, ...satellites.map((star) => star.id)].map((id) => {
-    const star = getStar(id);
-    const satellite = star.depth === StarDepth.Satellite;
-    const project = satellite ? PROJECTS.find((entry) => entry.slug === star.ref) : undefined;
-
-    return {
-      url: absolute(starPath(id)),
-      lastModified,
-      changeFrequency: (satellite ? "monthly" : "weekly") as "monthly" | "weekly",
-      priority: id === StarId.Sirius ? 1 : satellite ? 0.6 : 0.8,
-      images: project?.media.map((item) => `${SITE.url}${item.src}`),
-    };
-  });
+  const stars = [...JOURNEY, ...satellitesOf(StarId.Betelgeuse).map(({ id }) => id)];
 
   return [
-    ...stars,
-    {
-      url: `${SITE.url}/api/cv`,
-      lastModified,
-      changeFrequency: "monthly" as const,
-      priority: 0.5,
-    },
+    ...stars.flatMap((id) => {
+      const { ref } = getStar(id);
+      const project = PROJECT_FACTS.find(({ slug }) => slug === ref);
+      return inEveryLanguage(
+        (language) => starPath(id, language),
+        project?.media.map(({ src }) => absolute(src)),
+      );
+    }),
+    // The question only. The stars that answer it are for whoever is sent one.
+    ...inEveryLanguage((language) => yourStarPath(language)),
+    ...inEveryLanguage(curriculumPath),
   ];
 }

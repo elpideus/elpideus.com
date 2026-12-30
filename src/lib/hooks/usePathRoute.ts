@@ -12,19 +12,27 @@
  * canvas down and rebuild it mid flight. Next.js listens to `replaceState`, so
  * its own idea of the current URL stays correct without any of that.
  *
- * History entries are replaced rather than pushed, because the map is a place
- * rather than a stack of pages. The back button still works: it changes the
- * path and the `popstate` listener flies to whatever it now names.
+ * History entries are replaced rather than pushed, because scrolling through a
+ * place should not leave a stack of pages behind. What a visitor chose with a click
+ * does get an entry, which is the business of `useSteps`. On a back press the
+ * `popstate` listener flies to whatever the path now names.
  *
  * Fragments from the old scheme (`#about`) still arrive from links shared
  * before this existed, so they are translated to their path once on entry and
  * never written again.
+ *
+ * What is written is always in the language being spoken. An entry from before somebody
+ * chose another one keeps its old address until it is returned to, and is put right then:
+ * going back is going back to a place, not to a language.
  */
 
 import { useEffect } from "react";
 
-import { starFromSlug } from "@/lib/graph/nodes";
-import { ORIGIN_PATH, starFromPath, starPath } from "@/lib/seo/routes";
+import { starFromFragment } from "@/lib/graph/nodes";
+import { StarId } from "@/lib/graph/types";
+import { moveAddress } from "@/lib/i18n/address";
+import { spokenLanguage } from "@/lib/i18n/language";
+import { starFromPath, starPath } from "@/lib/seo/routes";
 import { TravelIntent, useJourney } from "@/lib/state/journey";
 
 export function usePathRoute(): void {
@@ -38,9 +46,17 @@ export function usePathRoute(): void {
       focusStar(target, TravelIntent.Deeplink);
     }
 
-    const legacy = starFromSlug(window.location.hash.replace(/^#/, ""));
+    function onPop() {
+      travelToPath();
+      moveAddress(spokenLanguage());
+    }
+
+    const legacy = starFromFragment(window.location.hash);
     if (legacy) {
-      window.history.replaceState(null, "", starPath(legacy));
+      const path = starPath(legacy, spokenLanguage());
+      // Next.js starts to listen in an effect of its own, after this one. Any earlier and
+      // it would go on believing in the front door, and so would the title of the window.
+      queueMicrotask(() => window.history.replaceState(null, "", path));
       focusStar(legacy, TravelIntent.Deeplink);
     } else {
       travelToPath();
@@ -57,20 +73,19 @@ export function usePathRoute(): void {
     const unsubscribe = useJourney.subscribe((state, previous) => {
       if (state.focus === previous.focus) return;
 
-      const path = starPath(state.focus);
-      if (path === ORIGIN_PATH && !written) return;
+      if (state.focus === StarId.Sirius && !written) return;
       written = true;
 
-      const next = `${path}${window.location.search}`;
+      const next = `${starPath(state.focus, spokenLanguage())}${window.location.search}`;
       if (next === `${window.location.pathname}${window.location.search}`) return;
       window.history.replaceState(null, "", next);
     });
 
-    window.addEventListener("popstate", travelToPath);
+    window.addEventListener("popstate", onPop);
 
     return () => {
       unsubscribe();
-      window.removeEventListener("popstate", travelToPath);
+      window.removeEventListener("popstate", onPop);
     };
   }, []);
 }

@@ -1,22 +1,25 @@
 "use client";
 
-/** Proxima Centauri: the blog, deliberately not lit yet. */
+/** Journal: nothing yet, said plainly, and a way to hear about the first one. */
 
-import { Eyebrow, Prose, Tag } from "@/components/ui/primitives";
-import { JOURNAL } from "@/lib/content/contact";
+import { useCopy } from "@/components/language/LanguageProvider";
+import { InlineLink } from "@/components/ui/primitives";
+import { PROFILE } from "@/lib/content/profile";
 
 export function JournalSection() {
+  const { journal } = useCopy();
   return (
-    <div className="space-y-4">
-      <Tag className="border-warning/30 text-warning">{JOURNAL.badge}</Tag>
-
-      <Prose>
-        {JOURNAL.body.map((paragraph) => (
-          <p key={paragraph.slice(0, 24)}>{paragraph}</p>
-        ))}
-      </Prose>
-
-      <Eyebrow>Nothing to read here yet. The star stays dim until there is.</Eyebrow>
+    <div className="exposes space-y-6">
+      <p className="type-lead">{journal.line}</p>
+      {journal.body.map((paragraph, i) => (
+        <p key={i} className="type-prose">
+          {paragraph}
+        </p>
+      ))}
+      <p className="type-prose">
+        {journal.invitation}{" "}
+        <InlineLink href={`mailto:${PROFILE.email}`}>{PROFILE.email}</InlineLink>
+      </p>
     </div>
   );
 }

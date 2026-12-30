@@ -18,3 +18,4 @@ prototype/
 
 # local https dev certificates
 /certificates
+.env*

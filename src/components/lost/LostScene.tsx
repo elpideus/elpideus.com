@@ -9,30 +9,33 @@
  * and out, and the slow drift returns once the pointer has been still for a
  * moment. Because the lensing shader reads this same camera, every one of
  * those moves changes the image: the arcs swing, the disc opens from an edge
- * into a ring, and the debris in front slides against the background.
+ * into a ring, and the Milky Way flows around the shadow.
  */
 
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   useCallback,
   useEffect,
-  useMemo,
+  useLayoutEffect,
   useRef,
+  useState,
   type MouseEvent,
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
 } from "react";
-import * as THREE from "three";
+import type { PerspectiveCamera } from "three";
 
-import { BlackHoleField } from "./BlackHoleField";
-import { EffectTier } from "@/components/canvas/Effects";
-import { useDeviceProfile } from "@/lib/hooks/useDeviceProfile";
+import { BlackHole } from "./blackHole";
+import { SkyCanvas, useDraw, useView, useViewSize } from "@/components/canvas/SkyCanvas";
+import { EffectTier, useDeviceProfile } from "@/lib/hooks/useDeviceProfile";
 import { CursorMode, setCursorMode } from "@/lib/state/cursor";
-import { filterThreeConsole } from "@/lib/three/console";
 import { clamp, damp } from "@/lib/three/math";
+import type { View } from "@/lib/three/view";
 
 /** Distance the camera starts at, and how close or far it may be pulled. */
-const DISTANCE_START = 44;
+const DISTANCE_START = 25;
+/** Share of a narrow frame the disc may take, and its radius: a phone starts further away. */
+const DISC_SHARE = 0.92;
+const DISC_RADIUS = 11.5;
 const DISTANCE_MIN = 12;
 const DISTANCE_MAX = 150;
 
@@ -42,17 +45,34 @@ const DISTANCE_MAX = 150;
  */
 const PITCH_LIMIT = Math.PI * 0.49;
 
-/**
- * Field of view, matching the map's. It leaves the shadow small in frame,
- * which is the point: the hole is far away and the debris is not.
- */
 const FOV = 52;
+/**
+ * Radians a second an untouched view turns. The Milky Way starts out right behind the
+ * hole, where it is bent into a ring, and this is slow enough for the ring to be seen.
+ */
+const DRIFT = 0.014;
+/** What the shader may spend on a weaker machine, against 1. */
+const LEAN_QUALITY = 0.55;
+/*
+ * Every pixel here follows its own ray around the hole, so resolution is the most
+ * expensive dial on the page, and the shot has no fine detail that more of it
+ * would rescue.
+ */
+const MOST_RATIO = 1.5;
+/** A frame longer than this is a pause, and nothing should leap across it. */
+const LONGEST_STEP = 0.05;
+/** Where the hole stands: clear of the words, which are low on the left. */
+const CENTRE = { wide: { x: 0.63, y: 0.42 }, upright: { x: 0.5, y: 0.34 } } as const;
+const centreOf = (width: number, height: number) => (width > height ? CENTRE.wide : CENTRE.upright);
+
 /** A click counts as hitting the hole inside this fraction of the frame height. */
-const HOLE_HIT_RADIUS = 0.15;
+const HOLE_HIT_RADIUS = 0.17;
+
 /** True when a pointer position falls inside the shadow of the hole. */
 function overHole(clientX: number, clientY: number, bounds: DOMRect): boolean {
-  const dx = (clientX - (bounds.left + bounds.width / 2)) / bounds.height;
-  const dy = (clientY - (bounds.top + bounds.height / 2)) / bounds.height;
+  const centre = centreOf(bounds.width, bounds.height);
+  const dx = (clientX - (bounds.left + bounds.width * centre.x)) / bounds.height;
+  const dy = (clientY - (bounds.top + bounds.height * centre.y)) / bounds.height;
   return Math.hypot(dx, dy) <= HOLE_HIT_RADIUS;
 }
 
@@ -97,64 +117,123 @@ function dollyBy(delta: number): void {
   noteInteraction();
 }
 
+/** Far enough for the whole disc to be in the frame, however narrow it is. */
+function startingDistance(aspect: number): number {
+  const across = Math.tan((FOV * Math.PI) / 360) * aspect * DISC_SHARE;
+  return clamp(DISC_RADIUS / across, DISTANCE_START, DISTANCE_MAX);
+}
+
 /**
- * Drives the camera from the orbit above.
+ * Moves the camera along the orbit above.
  *
  * The targets are damped rather than applied, which is what gives a drag its
  * weight and lets the idle drift blend back in without a jump.
  */
-/** Matches the map's fallback: shaders are assumed warm after this long. */
-const READY_AT_S = 1.6;
+function followOrbit(camera: PerspectiveCamera, delta: number, time: number): void {
+  // The drift only picks up once the visitor has let go of the view.
+  const idle = performance.now() - orbit.lastInteraction > IDLE_DELAY_MS;
+  if (idle) orbit.yaw += delta * DRIFT;
 
-/** Fires `onReady` once, the first frame past the warm-up window. */
-function ReadySignal({ onReady }: { onReady: () => void }) {
-  const fired = useRef(false);
+  orbit.currentYaw = damp(orbit.currentYaw, orbit.yaw, 0.0015, delta);
+  orbit.currentPitch = damp(orbit.currentPitch, orbit.pitch, 0.0015, delta);
+  orbit.currentDistance = damp(orbit.currentDistance, orbit.distance, 0.002, delta);
 
-  useFrame((state) => {
-    if (fired.current) return;
-    if (state.clock.elapsedTime > READY_AT_S) {
-      fired.current = true;
-      onReady();
-    }
-  });
+  // A slow breath on the height, so a still view is never quite still.
+  const breath = Math.sin(time * 0.11) * 0.012;
+  const pitch = clamp(orbit.currentPitch + breath, -PITCH_LIMIT, PITCH_LIMIT);
+  const radius = orbit.currentDistance;
+
+  camera.position.set(
+    Math.sin(orbit.currentYaw) * Math.cos(pitch) * radius,
+    Math.sin(pitch) * radius,
+    Math.cos(orbit.currentYaw) * Math.cos(pitch) * radius,
+  );
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+}
+
+/** The hole and the clock it turns by. */
+class Shot {
+  readonly hole: BlackHole;
+  private last = 0;
+  private time = 0;
+  private announced = false;
+
+  constructor(quality: number) {
+    this.hole = new BlackHole(quality);
+  }
+
+  draw({ renderer, scene, camera, width, height }: View, onReady?: () => void): void {
+    const now = performance.now();
+    const delta = clamp((now - this.last) / 1000, 0, LONGEST_STEP);
+    this.last = now;
+    this.time += delta;
+
+    camera.fov = FOV;
+    followOrbit(camera, delta, this.time);
+    this.hole.frame({
+      camera,
+      width,
+      height,
+      ratio: renderer.getPixelRatio(),
+      time: this.time,
+      delta,
+      centre: centreOf(width, height),
+    });
+    renderer.render(scene, camera);
+
+    if (this.announced || !this.hole.settled || renderer.getContext().isContextLost()) return;
+    this.announced = true;
+    window.requestAnimationFrame(() => onReady?.());
+  }
+}
+
+interface LostStageProps {
+  readonly rich: boolean;
+  /** Called once, when the first whole frame is on the screen. */
+  readonly onReady?: () => void;
+}
+
+function LostStage({ rich, onReady }: LostStageProps): null {
+  const view = useView();
+  const { width, height } = useViewSize();
+  const [shot] = useState(() => new Shot(rich ? 1 : LEAN_QUALITY));
+  const { hole } = shot;
+
+  useLayoutEffect(() => {
+    view.scene.add(hole);
+    return () => {
+      view.scene.remove(hole);
+    };
+  }, [hole, view]);
+
+  useEffect(() => {
+    const { renderer } = view;
+    void hole.load(renderer);
+    // A graphics card may be taken away and given back. What was sent to it is gone then.
+    const restore = () => {
+      hole.dispose();
+      void hole.load(renderer);
+    };
+    renderer.domElement.addEventListener("webglcontextrestored", restore);
+    return () => {
+      renderer.domElement.removeEventListener("webglcontextrestored", restore);
+      hole.dispose();
+    };
+  }, [hole, view]);
+
+  useEffect(() => {
+    view.setRatio(clamp(window.devicePixelRatio, 1, rich ? MOST_RATIO : 1));
+    // A window that is turned or resized is framed anew, unless somebody has framed it already.
+    if (orbit.lastInteraction > 0) return;
+    orbit.distance = startingDistance(width / height);
+    orbit.currentDistance = orbit.distance;
+  }, [height, rich, view, width]);
+
+  useDraw((frame) => shot.draw(frame, onReady));
 
   return null;
 }
-
-function CameraOrbit({ frozen }: { frozen: boolean }) {
-  const { camera } = useThree();
-  const aim = useMemo(() => new THREE.Vector3(0, 0, 0), []);
-
-  useFrame((state, delta) => {
-    // The drift only picks up once the visitor has let go of the view.
-    const idle = performance.now() - orbit.lastInteraction > IDLE_DELAY_MS;
-    if (idle && !frozen) orbit.yaw += delta * 0.045;
-
-    orbit.currentYaw = damp(orbit.currentYaw, orbit.yaw, 0.0015, delta);
-    orbit.currentPitch = damp(orbit.currentPitch, orbit.pitch, 0.0015, delta);
-    orbit.currentDistance = damp(orbit.currentDistance, orbit.distance, 0.002, delta);
-
-    // A slow breath on the height, so a still view is never quite still.
-    const breath = frozen ? 0 : Math.sin(state.clock.elapsedTime * 0.11) * 0.012;
-    const pitch = clamp(orbit.currentPitch + breath, -PITCH_LIMIT, PITCH_LIMIT);
-    const radius = orbit.currentDistance;
-
-    camera.position.set(
-      Math.sin(orbit.currentYaw) * Math.cos(pitch) * radius,
-      Math.sin(pitch) * radius,
-      Math.cos(orbit.currentYaw) * Math.cos(pitch) * radius,
-    );
-    camera.lookAt(aim);
-  });
-
-  return null;
-}
-
-/*
- * Before any canvas builds its store: three warns about a deprecated class that
- * @react-three/fiber constructs, and no call site here can answer for it.
- */
-filterThreeConsole();
 
 export function LostScene({
   onHoleClick,
@@ -274,32 +353,12 @@ export function LostScene({
       /* Without WebGL the canvas paints nothing, so the element keeps a ring. */
       style={{
         background:
-          "radial-gradient(closest-side, #000 38%, rgba(255,178,122,0.55) 41%, rgba(255,120,60,0.14) 52%, transparent 70%), radial-gradient(circle at 50% 50%, #0a0714, #03040a 70%)",
+          "radial-gradient(circle at 63% 42%, #000 9vmin, rgba(255,178,122,0.55) 9.4vmin, rgba(255,120,60,0.14) 13vmin, transparent 20vmin), #040404",
       }}
     >
-      <Canvas
-        /*
-         * Capped below the map's range. Every pixel here raymarches the hole,
-         * so resolution is the most expensive dial on the page, and the shot
-         * has no readable detail that supersampling would rescue.
-         */
-        dpr={[1, profile.tier === EffectTier.Rich ? 1.5 : 1] as [number, number]}
-        gl={{
-          antialias: false,
-          powerPreference: "high-performance",
-          alpha: false,
-          stencil: false,
-          depth: true,
-        }}
-        camera={{ fov: FOV, near: 0.1, far: 4000, position: [0, 2, DISTANCE_START] }}
-      >
-        <color attach="background" args={["#03040a"]} />
-        <BlackHoleField quality={profile.tier === EffectTier.Rich ? 1 : 0.55} />
-        <pointLight position={[0, 0, 0]} color="#ffb27a" intensity={1900} distance={0} decay={2} />
-        <ambientLight color="#4a4468" intensity={0.35} />
-        <CameraOrbit frozen={profile.reducedMotion} />
-        {onReady ? <ReadySignal onReady={onReady} /> : null}
-      </Canvas>
+      <SkyCanvas onFail={onReady}>
+        <LostStage rich={profile.tier === EffectTier.Rich} onReady={onReady} />
+      </SkyCanvas>
     </div>
   );
 }

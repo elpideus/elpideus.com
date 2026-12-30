@@ -20,6 +20,10 @@ export interface ScreenAnchor {
   visible: boolean;
   /** Distance from the camera in world units, useful for scaling chrome. */
   distance: number;
+  /** Radius of the visible disc in CSS pixels. Never below the point it is drawn as. */
+  radius: number;
+  /** How far to one side it is, -1 left to 1 right, in the frame or out of it. For the ear. */
+  side: number;
 }
 
 const anchors = new Map<AnchorId, ScreenAnchor>();
@@ -49,16 +53,26 @@ export function flushAnchors(): void {
   for (const listener of listeners) listener();
 }
 
-export function writeAnchor(id: AnchorId, x: number, y: number, visible: boolean, distance: number): void {
+export function writeAnchor(
+  id: AnchorId,
+  x: number,
+  y: number,
+  visible: boolean,
+  distance: number,
+  radius: number,
+  side: number,
+): void {
   const existing = anchors.get(id);
   if (existing) {
     existing.x = x;
     existing.y = y;
     existing.visible = visible;
     existing.distance = distance;
+    existing.radius = radius;
+    existing.side = side;
     return;
   }
-  anchors.set(id, { x, y, visible, distance });
+  anchors.set(id, { x, y, visible, distance, radius, side });
 }
 
 export function readAnchor(id: AnchorId): ScreenAnchor | undefined {

@@ -1,92 +1,119 @@
 ---
 title: The overlay
-description: Panels, tooltips, the star chart, and the custom cursor.
+description: The desktop frame, the scenes, and the bodies both builds share.
 ---
 
-## Anchoring
+Everything readable on the desktop is DOM laid over the sky. There are no panels, no custom cursor
+and no boxes: words stand on the sky over a soft scrim.
 
-`useAnchoredElement` reads the star's screen anchor and writes a transform. It runs from
-`flushAnchors()`, which the canvas calls at the end of the frame that produced those positions,
-rather than from an animation frame loop of its own: two independent loops read each other's
-results one frame late and drift in and out of step, which reads as the panel shaking. It clamps per side, so the panel never slides under the header or the star chart.
+## The frame
 
-One rule matters: the anchored element must not also carry a CSS animation on `transform`. The
-entrance animation therefore lives on an inner element, and the anchor on the wrapper.
+`src/components/overlay/Overlay.tsx` mounts it and the input hooks.
 
-## Panels
+| Piece | What it is |
+| --- | --- |
+| `Corners` | Top: the mark and name, then Projects, CV and Contact. |
+| `SceneStage` | The scene in view. |
+| `SkyNames` | A ring and a name on whatever is under the pointer. |
+| `MapView` | The nine names over the pulled back constellation. |
+| `Letterbox` | Two bars that close during a flight, driven by the flight itself. |
+| `YearReadout` | Bottom left: the year the light on screen left. It rolls during a flight. |
+| `SceneTrack` | Nine segments along the bottom that fill with the flight, and the map button. |
 
-`FocusPanel.tsx` renders one panel for the focused star and picks its body from `PanelKind`. A
-tether line runs from the panel back towards the star, so the relationship stays explicit even
-after clamping.
+The overlay root takes no pointer events. Single controls opt back in, so every star that can be
+seen can be clicked. The whole overlay is `inert` while the ending or a visitor's star is up.
 
-Panel bodies live in `src/components/sections`, one file per section.
+Two hooks sit beside them. `useAccent` writes the focused star's colour to `--star` while the words
+are dark. `useRecede` marks the frame idle after six quiet seconds.
 
-## Moving the panel
+## Changing scenes
 
-The header is a drag handle. Dragging it accumulates into `panelOffset` in `src/lib/state/panel.ts`,
-which the anchoring hook adds to the projected position on every frame, so the window ends up where
-the visitor put it while still following its star and still clamped inside the viewport.
+`SceneStage` fades the old scene out (270 ms), builds the next one unseen while the camera turns,
+and shows it at 86% of the flight. The title then takes focus, so a screen reader hears where it
+is. Coming back from a project restores the scroll position of the list.
 
-Three details make the gesture behave:
+The words lean a few pixels against the pointer, always by whole pixels of the screen. A browser
+draws a moving layer in tiles, at different moments, and each tile keeps the fraction of a pixel
+the layer stood at when it was drawn. With fractions, two tiles can disagree at rest and leave a
+step through the letters where they meet.
 
-- The offset is shared, not per star, so travelling to the next waypoint keeps the chosen placement.
-- The handle carries `data-panel-drag`, which `useNavigationInput` treats as interactive, so moving
-  the window never orbits the sky at the same time.
-- The tether hides once the panel has been moved, since it would point at nothing, and a Recentre
-  control appears in the header. Double clicking the header does the same thing.
+A scene opens with the pointer at rest (`src/lib/state/pointer.ts`). Whatever has come up under it
+does not count as pointed at until the pointer has moved more than 4 pixels, so no scene starts
+dimmed or lit by a hand that only pressed "Enter with sound". While `data-pointer="still"` is on the
+root, the content of a scene and of the map lets the pointer through. That settles `:hover`, enter
+events, cursor and hover sounds at once, so a component needs no check of its own. A click at rest
+is passed on to the link or button it was meant for.
 
-## Tooltips
+A visitor may turn around in the middle of a flight, and its progress then starts again from 0.
+`departures.ts` tells `Letterbox`, `YearReadout` and `SceneTrack` when that happens, so each sets
+off from where it stands instead of jumping back. A scene that has begun to leave goes through with
+it, even when it is the one to come back to.
 
-Hovering any star shows its full label and a one line description, plus a hint that clicking
-travels there. The tooltip is skipped for the star that already has focus.
+`scenes.tsx` sets each scene: the title, the line saying when its light left (`lightCaption`), then
+the body chosen by `PanelKind`. The first scene is laid out so the name lands where the opening was
+holding it.
 
-## Star chart
+The part of the frame the words stand in comes from the scene's shot (`shots.ts`), as `data-words`
+on `.scene` and `.scrim`:
 
-The rail on the right lists depth one stars in journey order. It doubles as a progress indicator
-and as direct navigation. Satellites are deliberately absent: the rail mirrors the scroll journey,
-and the scroll journey only walks depth one.
+- `right`: the usual half, with the star on the left.
+- `left`: Passions. The same, mirrored, down to the scrollbar.
+- `across`: Toolkit. The whole width over a horizon. `--limb-x`, `--limb-y` and `--limb-r` say where
+  the edge of the star runs, and a mask sends whatever scrolls down to it behind the star.
 
-## Projections and the viewer
+Windows under 900 pixels wide or 521 high have the star behind the words, whichever it is.
 
-Project images live in `MediaStrip`, a horizontal scroller with three ways in:
+`ReadOn` stands where the words go dark in a scene that is longer than the frame. It goes for good
+as soon as the visitor scrolls, and it is also a button that scrolls. For as long as it is there, the
+words go dark 16 pixels sooner (`--sooner`), so that no half lit line stands right above it.
 
-- A wheel over the strip moves it sideways. The listener is attached natively rather than through
-  React, because React registers wheel handlers as passive and `preventDefault` is ignored there.
-- Previous and next controls step one card at a time and disable themselves at each end.
-- Clicking a projection opens `Lightbox`, the full size viewer.
+While the projects scene is up, `ProjectStills` sends the pointed project across Betelgeuse: a dark
+disc that sets out from the project's own star, stops short of the middle so that one edge stays
+lit, and carries a round crop of one of its pictures (`crop` in `projects.ts`). From one title to
+the next the disc stays and its face changes.
 
-The viewer is deliberately inert: it can be moved by its header, closed by the cross, by clicking
-the space around it or with escape, and it does nothing else. Its backdrop carries `data-modal`, so
-`wheelScopeOf` in the navigation input swallows wheel gestures over it and the map cannot move
-underneath.
+## The map
 
-Both the viewer and the cursor render through a portal into the body. The waypoint panel carries a
-transform, and a transformed ancestor becomes the containing block for fixed positioning, which
-would otherwise trap a full screen layer inside the panel.
+Press `M` or the button in the track. `MapView` places one real link per section on its star's
+anchor, with the distance under it. The names rise with the camera's pull back, not on a timer.
+Arrow keys walk the names. The pointer takes the focus with it, so the keys go on from there. The
+frame around the focused name is only drawn for the keys: a moving pointer hides it and leaves the
+ring at the star, and the next key brings it back. A line under the names links to [Your star](/architecture/your-star/).
 
-## Custom cursor
+## Section bodies
 
-`Cursor.tsx` replaces the native cursor with a reticle: a dot that tracks exactly and a ring that
-lags and reshapes according to `CursorMode`. Interactive elements set the mode through
-`interactiveCursorProps`, stars set it to `Target` and dragging sets it to `Grabbing`. The custom
-cursor only activates for fine pointers, and it is portalled to the body so it stays above every
-other layer, the image viewer included.
+`src/components/sections` holds one body per scene, used by both builds. Headings in a body use
+`Heading` (`src/components/ui/Heading.tsx`), which knows how high the title above it is in each.
 
-## Holograms
+| File | Shape |
+| --- | --- |
+| `Origin.tsx` | The pitch, four projects, CV and contact, and a link to the visitor's own star. |
+| `About.tsx` | A letter, then the principles. |
+| `Trajectory.tsx` | Years on two tracks, the one being read lit. |
+| `Projects.tsx` | A filmography. A title lights its star. |
+| `ProjectDetail.tsx` | Summary, links, pictures, the longer answer, neighbours. |
+| `Studio.tsx` | The video first, then the channel. |
+| `Toolkit.tsx` | A credits roll that knows where each tool was used. See below. |
+| `Passions.tsx` | Four short chapters under four equal names. A band and a book stand large under theirs. |
+| `Journal.tsx` | Says there is nothing to read yet. |
+| `Contact.tsx` | The address, the form, socials, CV, music credits and, last, the way into the ending. |
 
-Every image and video is presented as a projection: cyan tinted, scanlined, framed by brackets. The
-YouTube frame only creates its iframe after the visitor asks for it, so the page never pays for a
-third party player it may not need.
+`Toolkit.tsx` has two layouts. On the desktop six columns stand side by side, the last one being the
+projects. A tool that a project's `stack` names carries the number of them, and pointing at it, or
+focusing it, leaves only it and its projects lit. A click flies to the first, which is underlined.
+Pointing at a project does the same the other way round. On a phone those tools come first, each
+with links to its projects beside it. The connections are worked out in `kit.ts` and never written
+by hand.
 
-`HologramVideo` wears its own controls on top of the IFrame Player API (`useYouTubePlayer`): scrub
-bar with a buffered track, volume that survives reloads, captions, playback speed, quality capped at
-1080p while fullscreen, and the keyboard set visitors expect (space or `k`, arrows, `j` and `l`, `m`,
-`c`, `f`).
+## Primitives
 
-The embed paints its own chrome (centre glyph, share, watch later, logo link) in every moment it is
-not actively playing, and no player parameter turns that off. Two rules keep it out of sight. The
-iframe never receives pointer events, so hover chrome cannot be summoned, and a veil covers the
-projection whenever the player is not playing: before the first frame, while paused, while scrubbing
-and for a beat after a seek. Buffering inherits the previous veil state, so a stall mid playback does
-not drop a curtain. Playback position is sampled on a 250ms timer rather than per frame, so nothing
-about the player pushes React state every frame.
+`src/components/ui`:
+
+- `primitives.tsx`: `Button`, `ButtonLink`, `StarLink`, `StarButton`, `TextLink`, `InlineLink`,
+  the `ButtonTone` enum and `flyTo`. A `StarLink` is a real `href` that flies instead of loading.
+- `Mark.tsx`: the site's mark as inline SVG.
+- `PictureViewer.tsx`: a native modal `dialog` for one project's pictures.
+- `VideoPlayer.tsx`: the site's own controls over YouTube's IFrame API (`useYouTubePlayer`). The
+  iframe gets no pointer events and the picture goes dark whenever it is not playing. Until
+  it is started the cover, the word Play and the title are one button; pointed at, the cover comes up
+  out of the dark.

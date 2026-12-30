@@ -1,0 +1,120 @@
+/*
+ * The phone and tablet build: where everything stands.
+ *
+ * Apart from `hand.css` because the opening needs these before that build has been
+ * fetched. With only a guess to go by, the name would jump when the real ones came.
+ *
+ * One idea holds it together. Upright, the star has the top of the screen and the
+ * words have the bottom; on its side, each has a half. Everything that depends on
+ * that is one of the lengths below, and they live on the root element because the
+ * opening has to hold the name and the eclipse in the very same places.
+ *
+ * Heights are `svh`, the screen with the browser's own bars out. Whether the bars
+ * are there or not, neither the sky nor a line of text moves.
+ */
+html:root:has(:is(.hand, .opening[data-build="handheld"])) {
+  /* The frame. A phone on its side has a notch on one of these. */
+  --hand-left: max(var(--edge), env(safe-area-inset-left, 0px));
+  --hand-right: max(var(--edge), env(safe-area-inset-right, 0px));
+  /* Where lines of text begin, and how far a picture may reach past them. */
+  --hand-words: var(--hand-left);
+  --hand-bleed-left: var(--hand-words);
+  --hand-bleed-right: var(--hand-right);
+  --hand-measure: calc(100vw - var(--hand-words) - var(--hand-right));
+
+  /* "Cucoranu" is 4.7 times as wide as it is large, whatever the size of the text. */
+  --hand-name: min(clamp(3.25rem, 14.4vw, 7rem), calc(var(--hand-measure) / 4.75));
+  --hand-role-gap: 1.25rem;
+  /* What the first screen still has to say under the name, down to the second project. */
+  --hand-below: 20rem;
+  --hand-name-top: max(calc(100svh - var(--hand-name) * 2.76 - var(--hand-below)), 20svh);
+
+  /*
+   * Every other title starts on the line the name starts on, because the camera knows
+   * one place for all of its stars. When it knows one for each, this is where the
+   * others can come down and leave their star more of the screen.
+   */
+  --hand-top: var(--hand-name-top);
+  --hand-title: min(clamp(3rem, 17vw, 5.5rem), calc(var(--hand-measure) / var(--hand-widest)));
+  /* "LiSpizzicusi.it" cannot be broken. It is 5.8. */
+  --hand-project: min(clamp(2.5rem, 14vw, 5rem), calc(var(--hand-measure) / 5.85));
+
+  /*
+   * The star: its lower limb behind the top of the title. The rig takes 0.31 of the
+   * smallest of three lengths for its radius, and the third depends on the centre,
+   * so the centre is solved for both cases and the lower of the two is right.
+   */
+  --hand-limb: calc(var(--hand-top) + 0.75rem);
+  --hand-star-x: 50vw;
+  --hand-star-y: max(
+    calc(var(--hand-limb) / 1.744),
+    calc(var(--hand-limb) - 0.31 * min(100vw, 62lvh))
+  );
+  --hand-star-r: calc(0.31 * min(100vw, 62lvh, var(--hand-star-y) * 2.4, (100lvh - var(--hand-star-y)) * 2.4));
+
+  --opening-text-x: var(--hand-words);
+  --opening-text-y: var(--hand-name-top);
+  --opening-block: calc(var(--hand-name) * 2.76 + var(--hand-role-gap) + 1.625rem + 2.25rem);
+}
+
+/*
+ * How wide the widest title is, in times its own size: "Trajectory" and "Strumenti". The
+ * Romanian "Instrumente" is wider than both, and all of its titles are smaller for it.
+ */
+:root {
+  --hand-widest: 4.7;
+}
+
+:root:lang(ro) {
+  --hand-widest: 5.75;
+}
+
+/* A tablet held upright: the star to the right and larger, the type with it. */
+@media (min-width: 700px) and (orientation: portrait) {
+  html:root:has(:is(.hand, .opening[data-build="handheld"])) {
+    --hand-below: 24rem;
+    --hand-title: min(14vw, 8rem);
+    --hand-project: min(11vw, 6rem);
+    --hand-star-x: 66vw;
+  }
+}
+
+/*
+ * On its side: the star has the left half and the words the right. The width is asked
+ * for as well, because a keyboard can make an upright phone wider than it is tall.
+ */
+@media (orientation: landscape) and (min-width: 560px) {
+  html:root:has(:is(.hand, .opening[data-build="handheld"])) {
+    --hand-words: 50vw;
+    --hand-bleed-left: 0px;
+    --hand-name: clamp(3.25rem, 7.6vw, 8.5rem);
+    --hand-name-top: max(6.5rem, calc((100svh - var(--hand-name) * 2.76 - 20rem) / 2));
+    --hand-top: max(calc(var(--edge-y) + 5.5rem), 15svh);
+    --hand-title: clamp(3.25rem, 7.6vw, 8.5rem);
+    --hand-project: min(6.6vw, 6rem);
+    --hand-star-x: 29vw;
+    --hand-star-y: 50svh;
+  }
+}
+
+/* A phone on its side has the height of a few lines, so the type is measured by it. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 520px) {
+  html:root:has(:is(.hand, .opening[data-build="handheld"])) {
+    --hand-name: clamp(2.25rem, 12svh, 4rem);
+    --hand-role-gap: 0.75rem;
+    --hand-name-top: 3.5rem;
+    --hand-top: 3.5rem;
+    --hand-title: clamp(2.5rem, 15svh, 4rem);
+    --hand-project: clamp(2.25rem, 13svh, 3.5rem);
+    --hand-star-x: max(27vw, calc(env(safe-area-inset-left, 0px) + 22vw));
+    --opening-block: calc(var(--hand-name) * 2.76 + var(--hand-role-gap) + 1.625rem + 0.5rem);
+  }
+}
+
+.opening[data-build="handheld"] {
+  --name-size: var(--hand-name);
+  --role-gap: var(--hand-role-gap);
+  --home-x: var(--hand-star-x);
+  --home-y: var(--hand-star-y);
+  --home-r: var(--hand-star-r);
+}

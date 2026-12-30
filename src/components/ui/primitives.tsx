@@ -1,110 +1,160 @@
 "use client";
 
 /**
- * Small shared interface pieces.
+ * The few things everything readable is built from: a button, a link that flies,
+ * a link that leaves, and a link inside a sentence.
  *
- * They exist so panels stay declarative and so every interactive element
- * remembers to tell the custom cursor what it is.
+ * Their looks are the classes in `globals.css` (`button`, `link`, `link-inline`),
+ * next to the type classes. What lives here is behaviour: which side the light
+ * comes in from, and flying to a star without giving up a real address.
  */
 
 import clsx from "clsx";
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
+import type {
+  AnchorHTMLAttributes,
+  ButtonHTMLAttributes,
+  MouseEvent,
+  PointerEvent,
+  ReactNode,
+} from "react";
 
-import { ExternalIcon } from "./Icon";
-import { CursorMode, setCursorMode } from "@/lib/state/cursor";
+import { useCopy } from "@/components/language/LanguageProvider";
+import type { StarId } from "@/lib/graph/types";
+import { starPath } from "@/lib/seo/routes";
+import { TravelIntent, useJourney } from "@/lib/state/journey";
+import { useMap } from "@/lib/state/map";
 
-/** Visual weight of an action. */
-export enum ActionTone {
-  Primary = "primary",
-  Ghost = "ghost",
-  Quiet = "quiet",
+export enum ButtonTone {
+  /** An outline that fills with light. */
+  Outline = "outline",
+  /** Lit already. There is one of these per screen: contact. */
+  Solid = "solid",
 }
 
-const TONE_CLASS: Record<ActionTone, string> = {
-  [ActionTone.Primary]:
-    "border-signal/45 bg-signal/12 text-frost hover:bg-signal/22 hover:border-signal/70",
-  [ActionTone.Ghost]:
-    "border-signal/20 bg-transparent text-mist hover:text-frost hover:border-signal/50",
-  [ActionTone.Quiet]: "border-transparent bg-transparent text-dim hover:text-frost",
-};
+/** The light enters where the pointer did, and leaves where it does. */
+function lightFrom(event: PointerEvent<HTMLElement>): void {
+  const box = event.currentTarget.getBoundingClientRect();
+  const left = event.clientX < box.left + box.width / 2;
+  event.currentTarget.style.setProperty("--from", left ? "0%" : "100%");
+}
 
-const BASE_ACTION =
-  "inline-flex items-center gap-2 rounded-[3px] border px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.16em] transition-colors duration-200";
+const exposure = { onPointerEnter: lightFrom, onPointerLeave: lightFrom } as const;
 
-/** Hover handlers that keep the reticle in sync. */
-export const interactiveCursorProps = {
-  onPointerEnter: () => setCursorMode(CursorMode.Interactive),
-  onPointerLeave: () => setCursorMode(CursorMode.Default),
-} as const;
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  readonly tone?: ButtonTone;
+}
 
-export function ActionButton({
-  tone = ActionTone.Ghost,
-  className,
-  children,
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: ActionTone }) {
+export function Button({ tone = ButtonTone.Outline, className, ...rest }: ButtonProps) {
   return (
-    <button
-      type="button"
-      className={clsx(BASE_ACTION, TONE_CLASS[tone], className)}
-      {...interactiveCursorProps}
-      {...props}
-    >
-      {children}
-    </button>
+    <button type="button" data-tone={tone} className={clsx("button", className)} {...exposure} {...rest} />
   );
 }
 
-export function ActionLink({
-  tone = ActionTone.Ghost,
-  className,
-  children,
-  external = true,
-  ...props
-}: AnchorHTMLAttributes<HTMLAnchorElement> & { tone?: ActionTone; external?: boolean }) {
+/** Every address that is not this site opens beside it, so the visit is not lost. */
+const OUTBOUND = { target: "_blank", rel: "noreferrer" } as const;
+
+function awayProps(href: string) {
+  return href.startsWith("http") ? OUTBOUND : undefined;
+}
+
+export interface ButtonLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
+  readonly href: string;
+  readonly tone?: ButtonTone;
+}
+
+export function ButtonLink({ href, tone = ButtonTone.Outline, className, ...rest }: ButtonLinkProps) {
   return (
     <a
-      className={clsx(BASE_ACTION, TONE_CLASS[tone], className)}
-      target={external ? "_blank" : undefined}
-      rel={external ? "noreferrer noopener" : undefined}
-      {...interactiveCursorProps}
-      {...props}
-    >
-      {children}
-      {external ? <ExternalIcon size={13} className="opacity-70" /> : null}
+      href={href}
+      data-tone={tone}
+      className={clsx("button", className)}
+      {...awayProps(href)}
+      {...exposure}
+      {...rest}
+    />
+  );
+}
+
+function wantsNewTab(event: MouseEvent): boolean {
+  return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0;
+}
+
+/** Flies to a star. Choosing the one already in view only puts the map away. */
+export function flyTo(id: StarId, intent = TravelIntent.Pointer): void {
+  const journey = useJourney.getState();
+  if (journey.focus === id) useMap.getState().setOpen(false);
+  else journey.focusStar(id, intent);
+}
+
+export interface StarLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> {
+  readonly to: StarId;
+  /** Lights the star up in the sky while the link is under the pointer or in focus. */
+  readonly lights?: boolean;
+}
+
+/** A real link to a scene that is followed by flying there. */
+export function StarLink({ to, lights = false, onClick, ...rest }: StarLinkProps) {
+  const { language } = useCopy();
+  const light = (on: boolean) => {
+    const journey = useJourney.getState();
+    if (on) journey.setHovered(to);
+    else if (journey.hovered === to) journey.setHovered(null);
+  };
+  const lighting = lights
+    ? {
+        onPointerEnter: () => light(true),
+        onPointerLeave: () => light(false),
+        onFocus: () => light(true),
+        onBlur: () => light(false),
+      }
+    : undefined;
+
+  return (
+    <a
+      href={starPath(to, language)}
+      onClick={(event) => {
+        onClick?.(event);
+        if (event.defaultPrevented || wantsNewTab(event)) return;
+        event.preventDefault();
+        light(false);
+        flyTo(to);
+      }}
+      {...lighting}
+      {...rest}
+    />
+  );
+}
+
+/** The same, dressed as a button. */
+export function StarButton({
+  tone = ButtonTone.Outline,
+  className,
+  ...rest
+}: StarLinkProps & { readonly tone?: ButtonTone }) {
+  return (
+    <StarLink data-tone={tone} className={clsx("button", className)} {...exposure} {...rest} />
+  );
+}
+
+/** A word that goes somewhere. The underline is drawn when it is about to. */
+export function TextLink({
+  href,
+  className,
+  children,
+  ...rest
+}: AnchorHTMLAttributes<HTMLAnchorElement> & { readonly href: string; readonly children: ReactNode }) {
+  return (
+    <a href={href} className={clsx("link", className)} {...awayProps(href)} {...rest}>
+      <span data-spoken="">{children}</span>
     </a>
   );
 }
 
-/** Small static chip used for stack items and metadata. */
-export function Tag({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <span
-      className={clsx(
-        "inline-flex items-center rounded-[2px] border border-signal/15 bg-signal/[0.06] px-2 py-[3px] font-mono text-[10px] uppercase tracking-[0.14em] text-mist",
-        className,
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
-/** Uppercase label above a block of content. */
-export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={clsx("u-eyebrow", className)}>{children}</p>;
-}
-
-/** Body copy with the reading rhythm used across every panel. */
-export function Prose({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={clsx("space-y-3 text-[13.5px] leading-relaxed text-mist", className)}>
-      {children}
-    </div>
-  );
-}
-
-/** Thin divider that fades at both ends. */
-export function Hairline({ className }: { className?: string }) {
-  return <div className={clsx("u-hairline h-px w-full", className)} />;
+/** Inside a sentence a link has to look like one before anyone touches it. */
+export function InlineLink({
+  href,
+  className,
+  ...rest
+}: AnchorHTMLAttributes<HTMLAnchorElement> & { readonly href: string }) {
+  return <a href={href} className={clsx("link-inline", className)} {...awayProps(href)} {...rest} />;
 }

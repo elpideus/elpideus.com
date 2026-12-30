@@ -1,68 +1,52 @@
 "use client";
 
 /**
- * Betelgeuse: the index of project satellites.
+ * Projects: a filmography. Eight titles, a line and the years for each.
  *
- * Selecting an entry flies the camera to the matching satellite star instead of
- * opening a modal, so the map stays the single navigation model.
+ * Every title belongs to a star that is in the sky at that moment. Touching the
+ * title lights the star, and touching the star lights the title, so the list and
+ * the sky are two views of one thing.
  */
 
-import { Eyebrow, Tag, interactiveCursorProps } from "@/components/ui/primitives";
-import { ArrowIcon } from "@/components/ui/Icon";
-import { satellitesOf } from "@/lib/graph/nodes";
-import { StarId } from "@/lib/graph/types";
-import { PROJECT_BY_SLUG } from "@/lib/content/projects";
-import { TravelIntent, useJourney } from "@/lib/state/journey";
+import clsx from "clsx";
+
+import { useCopy } from "@/components/language/LanguageProvider";
+import { StarLink } from "@/components/ui/primitives";
+import { starByRef } from "@/lib/graph/nodes";
+import { useJourney } from "@/lib/state/journey";
 
 export function ProjectsSection() {
-  const focusStar = useJourney((state) => state.focusStar);
-  const satellites = satellitesOf(StarId.Betelgeuse);
+  const { projects } = useCopy();
+  const hovered = useJourney((state) => state.hovered);
+  const singled = projects.some((project) => starByRef(project.slug)?.id === hovered);
 
   return (
-    <div className="space-y-4">
-      <Eyebrow>Six satellites orbit this star. Pick one, or click it on the map.</Eyebrow>
-
-      <ul className="divide-y divide-signal/12 border-y border-signal/12">
-        {satellites.map((satellite) => {
-          const project = satellite.ref ? PROJECT_BY_SLUG.get(satellite.ref) : undefined;
-          if (!project) return null;
-
+    <div className="@container">
+      <ul className="exposes">
+        {projects.map((project) => {
+          const star = starByRef(project.slug);
+          if (!star) return null;
+          const lit = !singled || star.id === hovered;
           return (
-            <li key={satellite.id}>
-              <button
-                type="button"
-                onClick={() => focusStar(satellite.id, TravelIntent.Pointer)}
-                className="group flex w-full items-start gap-3 py-3 text-left transition-colors"
-                {...interactiveCursorProps}
+            <li key={project.slug}>
+              <StarLink
+                to={star.id}
+                lights
+                className={clsx(
+                  "block py-2.5 transition-colors duration-500 ease-expose",
+                  lit ? "text-ink" : "text-[#96928b]",
+                )}
               >
-                <span
-                  className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-                  style={{ background: satellite.color, boxShadow: `0 0 10px ${satellite.color}` }}
-                />
-
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-baseline gap-2">
-                    <span className="font-display text-[13.5px] tracking-tight text-frost">
-                      {project.name}
-                    </span>
-                    <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-dim">
-                      {satellite.star}
-                    </span>
+                <span className="flex flex-wrap items-baseline justify-between gap-x-6">
+                  <span className="wide -ml-[0.04em] text-[clamp(1.75rem,5.9cqi,2.875rem)] leading-[1.06] font-light tracking-[-0.03em] text-balance">
+                    {project.name}
                   </span>
-                  <span className="mt-0.5 block text-[12.5px] leading-relaxed text-mist">
-                    {project.summary}
-                  </span>
-                  <span className="mt-1.5 flex flex-wrap gap-1.5">
-                    <Tag className="border-signal/30 text-signal/90">{project.status}</Tag>
-                    <Tag>{project.period}</Tag>
-                  </span>
+                  <span className={clsx("text-[0.9375rem]", lit && "text-muted")}>{project.period}</span>
                 </span>
-
-                <ArrowIcon
-                  size={14}
-                  className="mt-1 shrink-0 text-dim transition-all duration-300 group-hover:translate-x-1 group-hover:text-signal"
-                />
-              </button>
+                <span className={clsx("mt-0.5 block text-[0.9375rem] leading-normal", lit && "text-muted")}>
+                  {project.summary}
+                </span>
+              </StarLink>
             </li>
           );
         })}

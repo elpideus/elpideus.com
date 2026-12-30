@@ -1,0 +1,563 @@
+/*
+ * The opening: a name and an eclipse.
+ *
+ * Everything is sized from three lengths, the centre of the star and its radius.
+ * `--home-*` is a prediction of where the WebGL star will be, good enough for the
+ * first paint; `--eclipse-*` is the truth, written by the script once the scene
+ * says. Nothing here moves except through transform and opacity.
+ */
+@property --home-x {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --home-y {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --home-r {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 100px;
+}
+
+@property --eclipse-x {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --eclipse-y {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --eclipse-r {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 100px;
+}
+
+.opening {
+  --name-size: clamp(3.25rem, 7.6vw, 8.5rem);
+  --name-lines: 3;
+  --name-height: calc(var(--name-size) * 0.92 * var(--name-lines));
+  --role-gap: 1.25rem;
+  --role-height: 1.625rem;
+  --sound-gap: 2.25rem;
+
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  contain: strict;
+  color: var(--color-ink);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  cursor: pointer;
+}
+
+/*
+ * Where the prediction was wrong the eclipse drifts to the right place while there
+ * is still time, and is simply there by the time the disc has to cover the star.
+ */
+.opening[data-phase="loading"] {
+  transition-duration: 700ms;
+  transition-property: --eclipse-x, --eclipse-y, --eclipse-r;
+  transition-timing-function: var(--ease-expose);
+}
+
+.opening[data-phase="breaking"],
+.opening[data-phase="open"] {
+  pointer-events: none;
+}
+
+/*
+ * Predicted places. They live on the root element as well, because the sound
+ * control has to line up with the words and is not inside them.
+ */
+:root {
+  --opening-text-x: 50vw;
+  --opening-block: calc(clamp(3.25rem, 7.6vw, 8.5rem) * 2.76 + 1.25rem + 1.625rem + 2.25rem);
+  /* Level with the middle, together with the two lines of things to press under it. */
+  --opening-text-y: calc(50dvh - (var(--opening-block) + 88px + var(--opening-languages-gap)) / 2);
+  --opening-sound-x: var(--opening-text-x);
+  --opening-sound-y: calc(var(--opening-text-y) + var(--opening-block));
+}
+
+.opening[data-build="desktop"] {
+  --home-x: 30vw;
+  --home-y: 50dvh;
+  --home-r: calc(0.27 * min(100dvh, 60vw));
+}
+
+.opening {
+  --eclipse-x: var(--home-x);
+  --eclipse-y: var(--home-y);
+  --eclipse-r: var(--home-r);
+}
+
+/*
+ * The dark. It has a hole exactly where the disc is, which nobody can see until
+ * the disc moves, and then the real star is already there behind it.
+ */
+.opening-ground {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at var(--eclipse-x) var(--eclipse-y),
+    transparent calc(var(--eclipse-r) - 2px),
+    var(--color-void) calc(var(--eclipse-r) - 1px)
+  );
+  will-change: opacity;
+}
+
+/* Laid out where the star was predicted to be. A transform corrects it from there. */
+.opening-eclipse {
+  --r: var(--home-r);
+
+  position: absolute;
+  top: var(--home-y);
+  left: var(--home-x);
+  width: 0;
+  height: 0;
+}
+
+.opening[data-phase="loading"] .opening-eclipse {
+  transition: transform 700ms var(--ease-expose);
+}
+
+/* Each photograph was framed to a known number of disc radii. */
+.opening-photo {
+  --half: calc(var(--r) * var(--extent));
+
+  position: absolute;
+  top: calc(var(--half) * -1);
+  left: calc(var(--half) * -1);
+  width: calc(var(--half) * 2);
+  height: calc(var(--half) * 2);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.opening-photo canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.opening-inner {
+  --extent: 1.72;
+}
+
+.opening-middle {
+  --extent: 2.5;
+}
+
+.opening-outer {
+  --extent: 3.9;
+}
+
+.opening-limb {
+  --extent: 1.3;
+}
+
+.opening-glare {
+  --extent: 1;
+}
+
+/*
+ * A photograph would hold still, and a stalled connection would make it look broken.
+ * The corona sways by less than a degree, each depth at its own pace, and the bead
+ * flickers the way a low star does.
+ */
+.opening-inner canvas {
+  animation: opening-sway 13s ease-in-out infinite alternate;
+}
+
+.opening-middle canvas {
+  animation: opening-sway 19s ease-in-out -4s infinite alternate-reverse;
+}
+
+.opening-outer canvas {
+  animation: opening-sway 27s ease-in-out -9s infinite alternate;
+}
+
+.opening-glare canvas {
+  animation: opening-flicker 1.7s ease-in-out infinite alternate;
+}
+
+@keyframes opening-sway {
+  from {
+    transform: rotate(-0.45deg) scale(1.002);
+  }
+  to {
+    transform: rotate(0.45deg) scale(1.012);
+  }
+}
+
+@keyframes opening-flicker {
+  0% {
+    transform: scale(1);
+  }
+  38% {
+    transform: scale(1.05) rotate(3deg);
+  }
+  61% {
+    transform: scale(0.98) rotate(1deg);
+  }
+  100% {
+    transform: scale(1.07) rotate(-2deg);
+  }
+}
+
+/*
+ * The shade: what the light has not reached yet. Two halves, each showing one side
+ * of a wedge that turns inside it.
+ *
+ * They are turned to the starting angle together, by their parent, and the parent
+ * is a hair short of opaque. That makes the browser draw both into one upright
+ * picture first and turn that, so the line where they meet falls exactly between
+ * two pixels. Turned one by one, their edges blur and it shows as a scratch.
+ */
+.opening-shades {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0.999;
+  transform: rotate(66.6deg);
+  will-change: opacity;
+}
+
+.opening-shade {
+  --size: calc(var(--r) * 3.95);
+
+  position: absolute;
+  top: calc(var(--size) * -1);
+  width: var(--size);
+  height: calc(var(--size) * 2);
+  overflow: hidden;
+}
+
+.opening-shade[data-half="right"] {
+  left: 0;
+}
+
+.opening-shade[data-half="left"] {
+  right: 0;
+}
+
+.opening-wedge {
+  position: absolute;
+  top: 0;
+  width: calc(var(--size) * 2);
+  height: calc(var(--size) * 2);
+  will-change: transform, opacity;
+}
+
+.opening-shade[data-half="right"] .opening-wedge {
+  left: calc(var(--size) * -1);
+}
+
+.opening-shade[data-half="left"] .opening-wedge {
+  left: 0;
+  transform: rotate(180deg);
+}
+
+/*
+ * On an upright phone the name stands where the corona is brightest. A real corona has
+ * holes, dark sectors that open outwards from the limb, so the light is taken down in
+ * one of those: it turns about the centre of the disc like everything else in the
+ * photograph, and the rays go on through it. Under the disc, so the star is never dimmed.
+ */
+.opening-hole {
+  display: none;
+}
+
+@media (orientation: portrait) {
+  .opening[data-build="handheld"] .opening-hole {
+    --half: calc(var(--r) * 3.9);
+    /* Where its middle points, from twelve o'clock: at the words. */
+    --towards: 201deg;
+
+    position: absolute;
+    top: calc(var(--half) * -1);
+    left: calc(var(--half) * -1);
+    display: block;
+    width: calc(var(--half) * 2);
+    height: calc(var(--half) * 2);
+    background: conic-gradient(
+      from calc(var(--towards) - 84deg),
+      transparent,
+      rgb(4 4 4 / 0.1) 16deg,
+      rgb(4 4 4 / 0.3) 32deg,
+      rgb(4 4 4 / 0.54) 47deg,
+      rgb(4 4 4 / 0.7) 62deg,
+      rgb(4 4 4 / 0.74) 84deg,
+      rgb(4 4 4 / 0.7) 106deg,
+      rgb(4 4 4 / 0.54) 121deg,
+      rgb(4 4 4 / 0.3) 136deg,
+      rgb(4 4 4 / 0.1) 152deg,
+      transparent 168deg
+    );
+    /* Further out the light is weaker by itself. */
+    mask-image: radial-gradient(
+      closest-side,
+      #000 32%,
+      rgb(0 0 0 / 0.72) 50%,
+      rgb(0 0 0 / 0.4) 74%,
+      transparent
+    );
+    will-change: opacity;
+  }
+}
+
+/* The star stands to the right on a tablet, and the words further round it. */
+@media (min-width: 700px) and (orientation: portrait) {
+  .opening[data-build="handheld"] .opening-hole {
+    --towards: 222deg;
+  }
+}
+
+/*
+ * The first sight of the star after the dark is too bright to see. This is that:
+ * the hole burnt out to white, which then cools to the star that is really there.
+ */
+.opening-burn {
+  position: absolute;
+  top: calc(var(--r) * -1);
+  left: calc(var(--r) * -1);
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  border-radius: 50%;
+  background: color-mix(in srgb, #fff 82%, var(--star));
+  opacity: 0;
+  will-change: opacity;
+}
+
+/* The Moon. Pure ground colour, and a hair larger than the hole behind it. */
+.opening-disc,
+.opening-rim {
+  position: absolute;
+  top: calc(var(--r) * -1);
+  left: calc(var(--r) * -1);
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  border-radius: 50%;
+}
+
+.opening-disc {
+  background: var(--color-void);
+  will-change: transform;
+}
+
+/*
+ * Before any light: the edge of the disc, as faint as it can be and still be there.
+ * It breathes on its own, so that a slow connection looks like waiting and not like
+ * a page that has stopped.
+ */
+.opening-rim {
+  border: 1px solid color-mix(in srgb, var(--color-ink) 40%, transparent);
+  opacity: 0.42;
+  animation: opening-breathe 2.6s ease-in-out infinite alternate;
+  will-change: opacity;
+}
+
+@keyframes opening-breathe {
+  to {
+    opacity: 0.72;
+  }
+}
+
+.opening-head {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform: rotate(66.6deg);
+  will-change: transform;
+}
+
+.opening-bead {
+  position: absolute;
+  top: calc(var(--r) * -1);
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+.opening-words {
+  position: absolute;
+  top: var(--opening-text-y);
+  left: var(--opening-text-x);
+  transition: opacity 320ms linear;
+}
+
+/* The words stay for the first beat of the reveal, then make room for the page. */
+.opening[data-phase="breaking"]:not([data-heir="true"]) .opening-words {
+  opacity: 0;
+  transition-delay: 240ms;
+}
+
+/* The short version is over in half a second, and the words with it. */
+.opening[data-phase="breaking"][data-pace="short"]:not([data-heir="true"]) .opening-words {
+  transition-duration: 220ms;
+  transition-delay: 80ms;
+}
+
+.opening-name {
+  margin: 0;
+  font-size: var(--name-size);
+  font-stretch: 125%;
+  font-weight: 300;
+  line-height: 0.92;
+  letter-spacing: -0.035em;
+  /* Letters this large have a visible gap before their first stem. */
+  text-indent: 0;
+  margin-left: -0.055em;
+  white-space: nowrap;
+}
+
+.opening-role {
+  margin: var(--role-gap) 0 0;
+  color: var(--color-muted);
+  font-size: 1.0625rem;
+  line-height: var(--role-height);
+}
+
+.opening-slow {
+  position: absolute;
+  right: 0;
+  bottom: 40px;
+  left: 0;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  text-align: center;
+  visibility: hidden;
+  animation: opening-late 1ms 9s forwards;
+}
+
+/* Nothing is slow about a page that is only waiting to be let in. */
+.opening[data-ready="true"] .opening-slow {
+  display: none;
+}
+
+.opening-slow a {
+  display: inline-block;
+  padding: 14px 0;
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@keyframes opening-late {
+  to {
+    visibility: visible;
+  }
+}
+
+/* A phone reads down: the eclipse above, the name under it. */
+@media (max-width: 899px) and (orientation: portrait) {
+  :root {
+    --opening-text-x: 24px;
+    --opening-text-y: 53dvh;
+  }
+}
+
+/* A phone on its side has no room under the star, so the name goes beside it. */
+@media (max-height: 520px) and (orientation: landscape) {
+  :root {
+    --opening-text-x: max(24px, env(safe-area-inset-left, 0px));
+    --opening-block: calc(12dvh * 2.76 + 0.75rem + 1.625rem + 0.5rem);
+  }
+
+  .opening {
+    --name-size: 12dvh;
+    --role-gap: 0.75rem;
+  }
+}
+
+/*
+ * The interface arrives after the star does: scale first, then the words. Anything
+ * marked with `data-interface` waits for the light, and anything inside it marked
+ * `data-name-successor` is already there, in the place the opening left the name.
+ */
+[data-interface] {
+  transition: opacity 900ms var(--ease-expose);
+}
+
+[data-opening="loading"] [data-interface],
+[data-opening="breaking"] [data-interface] {
+  opacity: 0;
+}
+
+/*
+ * The site as plain text, for anyone the script never reached. Reached through
+ * the link above, or shown outright when there is no script at all.
+ */
+.star-document:target {
+  position: static;
+  width: auto;
+  max-width: 42rem;
+  height: auto;
+  margin: 0 auto;
+  padding: 3rem 1.5rem 5rem;
+  overflow: visible;
+  clip-path: none;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  white-space: normal;
+}
+
+html:has(.star-document:target),
+html:has(.star-document:target) body {
+  height: auto;
+  overflow: auto;
+}
+
+body:has(> .star-document:target) > :not(.star-document) {
+  display: none;
+}
+
+.star-document :is(h2, h3, h4) {
+  margin: 2em 0 0.5em;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.star-document h2 {
+  margin-top: 0;
+  font-size: 2.5rem;
+  font-stretch: 115%;
+  font-weight: 300;
+}
+
+.star-document h3 {
+  font-size: 1.5rem;
+}
+
+.star-document h4 {
+  font-size: 1.1875rem;
+}
+
+.star-document :is(p, ul) {
+  margin: 0 0 1em;
+}
+
+.star-document ul {
+  padding-left: 1.2em;
+  list-style: disc;
+}
+
+.star-document a {
+  /* More to aim at than the letters. It takes no room in the line. */
+  padding-block: 0.25rem;
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

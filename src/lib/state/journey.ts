@@ -35,9 +35,23 @@ export enum TravelIntent {
   Deeplink = "deeplink",
 }
 
-/** Flight duration bounds in milliseconds. */
-const TRAVEL_FAST_MS = 900;
-const TRAVEL_SLOW_MS = 1600;
+/**
+ * Flight duration bounds in milliseconds, and how a flight falls between them.
+ *
+ * A flight has three beats to get through, so even the shortest needs time for
+ * each. Distance counts by its order of magnitude, because that is how the
+ * camera covers it: a hop between projects is a few units long, a flight between
+ * sections several hundred.
+ */
+const TRAVEL_FAST_MS = 1800;
+const TRAVEL_SLOW_MS = 2600;
+/** Milliseconds a fast gesture takes off. */
+const HASTE_MS = 480;
+/** Milliseconds added per factor of ten in distance, and the distance that adds none. */
+const DECADE_MS = 210;
+const REFERENCE_DISTANCE = 700;
+/** A leisurely flight over the reference distance. */
+const CRUISE_MS = 2440;
 /** Fraction of the flight after which a new input may overtake the current one. */
 const OVERTAKE_AT = 0.55;
 
@@ -56,7 +70,7 @@ export interface JourneyState {
   /** Epoch milliseconds at which the current flight started and ends. */
   travelStart: number;
   travelEnd: number;
-  /** True once the intro flight has finished and panels may appear. */
+  /** True once the scene can be shown and panels may appear. */
   ready: boolean;
 
   step: (delta: number, intent?: TravelIntent, speed?: number) => void;
@@ -68,13 +82,16 @@ export interface JourneyState {
   markReady: () => void;
 }
 
-/**
- * Maps a gesture speed (0 slow, 1 fast) onto a flight duration. Faster input
- * means a shorter, snappier flight.
- */
-function travelDuration(speed: number): number {
-  const clamped = Math.min(Math.max(speed, 0), 1);
-  return TRAVEL_SLOW_MS + (TRAVEL_FAST_MS - TRAVEL_SLOW_MS) * clamped;
+/** Flight time between two stars for a gesture speed from 0 (slow) to 1 (fast). */
+function travelDuration(from: StarId, to: StarId, speed: number): number {
+  const a = getStar(from).position;
+  const b = getStar(to).position;
+  const distance = Math.max(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), 1);
+  const wanted =
+    CRUISE_MS +
+    DECADE_MS * Math.log10(distance / REFERENCE_DISTANCE) -
+    HASTE_MS * Math.min(Math.max(speed, 0), 1);
+  return Math.min(Math.max(wanted, TRAVEL_FAST_MS), TRAVEL_SLOW_MS);
 }
 
 export const useJourney = create<JourneyState>((set, get) => ({
@@ -106,7 +123,7 @@ export const useJourney = create<JourneyState>((set, get) => ({
     if (target === state.focus) return;
 
     const now = performance.now();
-    const duration = travelDuration(speed);
+    const duration = travelDuration(state.focus, target, speed);
     set({
       index: clamped,
       focus: target,
@@ -124,7 +141,7 @@ export const useJourney = create<JourneyState>((set, get) => ({
     if (state.focus === id) return;
     const star = getStar(id);
     const now = performance.now();
-    const duration = travelDuration(0.35);
+    const duration = travelDuration(state.focus, id, 0.35);
     const parentIndex =
       star.depth === StarDepth.Satellite && star.parent
         ? journeyIndexOf(star.parent)
@@ -176,11 +193,4 @@ export function canOvertake(state: JourneyState, now: number): boolean {
   const span = state.travelEnd - state.travelStart;
   if (span <= 0) return true;
   return (now - state.travelStart) / span >= OVERTAKE_AT;
-}
-
-/** Progress of the current flight in the 0..1 range. */
-export function travelProgress(state: JourneyState, now: number): number {
-  const span = state.travelEnd - state.travelStart;
-  if (span <= 0) return 1;
-  return Math.min(Math.max((now - state.travelStart) / span, 0), 1);
 }

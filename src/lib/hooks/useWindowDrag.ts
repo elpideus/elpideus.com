@@ -7,9 +7,7 @@
  * state, so the window follows the pointer at frame rate and the component
  * re-renders at most twice per drag: once when it starts, once when it ends.
  *
- * Two windows use it today: the waypoint panel, which feeds the offset into its
- * anchoring loop, and the media lightbox, which writes the transform itself
- * through `onMove`.
+ * One window uses it today, the one on the 404.
  */
 
 import { useCallback, type PointerEvent as ReactPointerEvent } from "react";

@@ -1,0 +1,7 @@
+Digitized data copyright (c) 2010 Google Corporation with Reserved Font Arimo, Tinos and Cousine.
+Copyright (c) 2012 Red Hat, Inc. with Reserved Font Name Liberation.
+
+The two files in this folder are Liberation Sans (https://github.com/liberationfonts),
+limited to Latin letters. The licence reserves its name, so they carry another:
+"Curriculum Sans".
+

@@ -11,7 +11,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 # elpideus.com
 
 Personal site of Stefan Narcis Cucoranu, built as a scroll driven 3D star map. One page, nine
-section stars, six project satellites, a WebGL sky and a DOM overlay.
+section stars, eight project satellites, a WebGL sky and a DOM overlay.
 
 ## Read on demand
 
@@ -19,9 +19,10 @@ Load the file that matches the work; do not read them all up front.
 
 | When you are | Read |
 | --- | --- |
+| Changing anything a visitor sees or hears | `.agents/direction.md` |
 | Touching components, state or the render loop | `.agents/architecture.md` |
 | Writing any code at all | `.agents/conventions.md` |
-| Editing copy, projects, the timeline or the graph | `.agents/content.md` |
+| Editing copy in any language, projects, the timeline or the graph | `.agents/content.md` |
 | Running, testing or navigating the codebase | `.agents/workflows.md` |
 | Deciding scope, or tempted to add a feature | `.agents/preferences.md` |
 
@@ -34,8 +35,8 @@ future reader would need. Keep it current when behaviour changes.
 src/app          Next.js App Router: the single page, API routes, metadata
 src/components   canvas/ (WebGL), overlay/ (chrome), sections/ (panel bodies), ui/ (primitives),
                  mobile/ (the separate touch build, with its own sky/)
-src/lib          graph/ (the map), content/ (all copy), state/, three/ (math and shaders),
-                 hooks/, cv/ (curriculum PDF)
+src/lib          graph/ (the map), content/ (facts, and all copy in en/, it/ and ro/), i18n/,
+                 state/, three/ (math and shaders), hooks/, seo/, cv/ (curriculum PDF)
 docs             Astro Starlight documentation site, its own package
 public/media     Project imagery, one folder per project slug
 ```
@@ -50,3 +51,4 @@ public/media     Project imagery, one folder per project slug
 5. Live data degrades silently to fallbacks and logs to the console; only a visitor's own
    submission is allowed to fail visibly.
 6. No em-dashes anywhere.
+7. Every word exists in English, Italian and Romanian. Change one, change all three.

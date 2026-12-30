@@ -1,51 +1,12 @@
 "use client";
 
 /**
- * Hover state for the background sky, plus the index the picker searches.
+ * The background star under the pointer.
  *
- * The sky is drawn as point clouds, which have no scene graph nodes to attach
- * pointer events to and far too many points to raycast comfortably. Instead the
- * layers register their positions here, and `SkyPicker` runs a cheap angular
- * search against them once per frame.
+ * The sky is drawn as points, which have no scene graph nodes to attach pointer
+ * events to. `lib/three/picker.ts` searches them once per frame and publishes
+ * what it finds here, for the tooltip.
  */
-
-/** A registered point cloud that can be hovered. */
-export interface SkyLayerIndex {
-  /** Identity of the layer, used for hover keys. */
-  readonly seed: number;
-  /**
-   * First slot of this layer in the global name space. Layers occupy disjoint
-   * ranges, which is what keeps names unique across the whole sky.
-   */
-  readonly slotBase: number;
-  /** Flat xyz triples, in the layer's own space. */
-  readonly positions: Float32Array;
-  /**
-   * Point indices this layer offers to the pointer, as offsets into
-   * `positions`. Only a subset of the sky is hoverable, because every label is
-   * a real catalogued object and there are more points than there are stars
-   * worth naming.
-   */
-  readonly indices: Uint32Array;
-  /**
-   * True when the layer is parented to the camera, in which case its positions
-   * are relative to the camera and the search has to offset them.
-   */
-  readonly cameraLocked: boolean;
-}
-
-const layers = new Map<number, SkyLayerIndex>();
-
-export function registerSkyLayer(layer: SkyLayerIndex): () => void {
-  layers.set(layer.seed, layer);
-  return () => {
-    layers.delete(layer.seed);
-  };
-}
-
-export function skyLayers(): Iterable<SkyLayerIndex> {
-  return layers.values();
-}
 
 /** The currently hovered background star, if any. */
 export interface SkyHover {

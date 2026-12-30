@@ -15,7 +15,8 @@ npm install
 npm run dev
 ```
 
-The site runs at `http://localhost:3000`. There is a single page: the map.
+The site runs at `http://localhost:3000`. The map is one page with many addresses, and it opens
+on an eclipse that waits for a click.
 
 ## Documentation
 
